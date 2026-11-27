@@ -1,0 +1,79 @@
+# Contrat de données OIA Analytics, version 1
+
+Date : 28 novembre 2026. **Proposé, non appliqué** : la migration `infra/analytics/sql/0001_analytics.sql` n'existe que sur Postgres jetable. Ce contrat est le seul point d'entrée du cockpit, de Visibility, de SEO Command et de Shyrka : personne ne lit les tables.
+
+## Règles communes
+
+- Appel avec la session de l'utilisateur. Un site d'un autre client et un site inexistant donnent la même réponse : « site introuvable ou accès non accordé ».
+- **Aucune fonction ne rend de ligne de visite ni d'identifiant de visiteur.** Seulement des agrégats.
+- Le **mode du site** décide de la présentation :
+
+| | Site `essentiel` | Site `avance` |
+| --- | --- | --- |
+| Valeurs non filtrées | Arrondies à la dizaine | Exactes |
+| Valeurs filtrées ou ventilées | Arrondies à la dizaine ; clés sous 10 non rendues | Arrondies à 5 ; clés sous 5 non rendues |
+
+- Paramètre `p_usage` : `'cockpit'` (défaut) ou `'integration'` (Visibility, SEO Command, Shyrka). Pour un site `essentiel`, une intégration ne peut appeler que les fonctions marquées ci-dessous.
+- Une mesure absente vaut `null` et s'affiche « non mesurable » ou « non disponible ». Jamais 0.
+- Chaque ligne quotidienne porte sa `provenance` : `oia_analytics` ou `plausible_csv`. Pour un site et un jour, une seule est retenue : `oia_analytics` à partir de la date de bascule du site, `plausible_csv` avant. Jamais d'addition.
+
+## Définitions
+
+| Métrique | Définition |
+| --- | --- |
+| Page vue | Une page affichée, comptée une seule fois quel que soit le nombre de renvois |
+| Visiteur du jour | Navigateur distinct ce jour-là, sur ce site. L'identifiant change chaque jour à minuit, heure du site |
+| Visiteurs quotidiens cumulés | Somme des visiteurs de chaque jour d'une période. Une personne revenue trois jours compte trois fois. Ce n'est pas un nombre de personnes distinctes |
+| Visite | Suite de pages d'un même visiteur sans interruption de plus de 30 minutes. Ne franchit jamais minuit |
+| Rebond | Visite d'une seule page vue, sans événement personnalisé |
+| Durée de visite | Temps entre le premier et le dernier événement. Le temps passé sur la dernière page n'est pas compté |
+| Référent observé | Site d'où vient le visiteur, tel que transmis par son navigateur |
+| Campagne déclarée | Paramètres `utm_*` du lien. Une déclaration, pas une observation. Mode avancé seulement |
+
+## Fonctions
+
+| Fonction | Rend | Intégration en mode essentiel |
+| --- | --- | --- |
+| `ana_synthese_v1(site, du, au, usage)` | `visiteurs_quotidiens_cumules`, `visites`, `pages_vues`, `taux_rebond`, `duree_moyenne_s`, `jours_mesures`, `provenances`, `arrondi` | Oui |
+| `ana_serie_v1(site, du, au, usage)` | Par jour : `jour`, `provenance`, `visiteurs`, `visites`, `pages_vues`, `rebonds`, `duree_s` | Oui |
+| `ana_ventilation_v1(site, du, au, dimension, limite, usage)` | Par clé : `cle`, `visiteurs`, `visites`, `pages_vues`, `occurrences`, `provenances` | Oui |
+| `ana_trafic_ia_v1(site, du, au, usage)` | `moteur`, `preuve`, `visites`, `version_regles` | Oui |
+| `ana_filtrer_v1(site, du, au, filtres, usage)` | `disponible`, `raison`, `visites`, `pages_vues`, `rebonds`, `duree_s` | Non |
+| `ana_qualite_v1(site, du, au)` | Événements refusés : `jour`, `motif`, `nombre` | Non |
+| `ana_alertes_v1()` | Alertes ouvertes des sites de l'appelant : `site_id`, `type`, `detail`, `ouverte_le` | Non |
+
+Vue `ana_sites_v1` : `site_id`, `client_id`, `domaines`, `fuseau`, `actif`, `mode`, `consentement_requis`, `signal_depart`, `cle_publique`, `script_verifie_le`, `dernier_evenement_le`, `bascule_le`, `statut_script` (`en_attente`, `verifie`, `muet`).
+
+Dimensions de `ana_ventilation_v1` : `referent`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`, `source_plausible`, `page`, `page_entree`, `page_sortie`, `pays`, `appareil`, `navigateur`, `systeme`, `evenement`.
+
+Filtres de `ana_filtrer_v1` (objet JSON, valeurs texte) : `referent_hote`, `utm_source`, `utm_medium`, `utm_campaign`, `pays`, `appareil`, `navigateur`, `systeme`, `page_entree`, `page_sortie`.
+
+### Trafic venant des assistants IA
+
+`ana_trafic_ia_v1` rend une ligne par moteur **et par preuve**. Les preuves ne s'additionnent pas et ne se fondent jamais dans un même compteur :
+
+| Preuve | Sens |
+| --- | --- |
+| `referent_observe` | Le navigateur a transmis un référent appartenant à l'assistant |
+| `campagne_declaree` | Le lien portait un paramètre de campagne nommant l'assistant, sans référent observé |
+| `source_plausible` | Historique importé : libellé déjà fusionné par Plausible, nature inconnue |
+
+Ce trafic est un **plancher** : une partie des visites venues d'assistants arrive sans référent et reste en « direct ».
+
+### Réponses « non disponible »
+
+`ana_filtrer_v1` rend `disponible = false` avec sa `raison` dans deux cas :
+
+- « effectif trop faible » : la population filtrée, ou son complément, est sous le seuil ;
+- « non disponible sur cette période » : la période sort des sessions mesurées par OIA Analytics.
+
+| Demande | Disponible tant que |
+| --- | --- |
+| Ventilation simple | Toujours |
+| Filtres croisés sur référent, campagne, pays, appareil, navigateur, système, page d'entrée, page de sortie | Les sessions existent (durée par site, 25 mois au plus) |
+| Historique importé de Plausible | Ventilations simples seulement |
+| Filtre par page vue quelconque ou par événement, croisé avec autre chose | Non proposé dans cette version |
+
+## Alertes
+
+Types rendus aux clients : `site_muet` (site vérifié sans événement depuis son seuil, 24 heures par défaut ; se ferme au retour des données), `rejets_en_hausse`.
