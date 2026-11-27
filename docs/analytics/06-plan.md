@@ -1,5 +1,7 @@
 # OIA Analytics · Livrable 6 : plan P1, P2, P3
 
+> **Remplacé le 27 novembre 2026.** Ce document décrit le premier cadrage (fork d'Umami), abandonné. Voir `adr/0002-moteur-proprietaire.md`, `08-metriques-et-donnees.md` et `10-parite-et-plan.md`. Conservé pour la définition de `ai_referrers` et l'historique des décisions.
+
 Date : 27 novembre 2026. Les charges sont des estimations en jours de travail d'agent, relecture comprise, hors délais de validation. Elles sont indicatives : aucune n'a de précédent mesuré sur ce chantier.
 
 ## Préalables (gestes de Mickaël, aucun n'est fait)

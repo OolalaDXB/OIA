@@ -1,5 +1,7 @@
 # OIA Analytics · Livrables 3 et 4 : schéma côté OIA et interface des connecteurs
 
+> **Remplacé le 27 novembre 2026.** Ce document décrit le premier cadrage (fork d'Umami), abandonné. Voir `adr/0002-moteur-proprietaire.md`, `08-metriques-et-donnees.md` et `10-parite-et-plan.md`. Conservé pour la définition de `ai_referrers` et l'historique des décisions.
+
 Date : 27 novembre 2026. **Proposition, rien n'est appliqué ni codé.** Le SQL ci-dessous deviendra `packages/database/supabase/migrations/0025_analytics.sql` après validation, testé sur le Postgres jetable (`packages/database/test/pg/banc.ts`), puis appliqué par Mickaël selon la procédure de la 0008.
 
 ## Livrable 3 : schéma Supabase minimal (agrégats seulement)

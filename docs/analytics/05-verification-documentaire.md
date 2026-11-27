@@ -1,5 +1,7 @@
 # OIA Analytics · Livrable 5 : vérification sur documentation officielle
 
+> **Mise à jour du 27 novembre 2026.** La partie Umami ne décrit plus une dépendance : Umami n'est plus déployé (ADR 0002). Les constats sur Plausible et sur l'hébergement restent valables.
+
 Date : 27 novembre 2026.
 
 ## Limite de cette vérification

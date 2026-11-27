@@ -1,6 +1,6 @@
 # ADR 0001 · OIA Analytics et son branchement à Visibility
 
-- Statut : **proposé**, en attente de validation de Mickaël
+- Statut : **abandonné** le 27 novembre 2026 (décision de Mickaël : pas de fork d'Umami). Remplacé par l'ADR 0002
 - Date : 27 novembre 2026
 - Une décision reste ouverte et n'est pas tranchée ici : la base de données d'Umami (section 4)
 
