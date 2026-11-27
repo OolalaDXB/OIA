@@ -90,3 +90,9 @@ export function poser(b: Banc, site: string, lignes: { v: number; a: string; che
   b.sql(`insert into analytics.evenement (id, site_id, client_id, recu_le, jour_site, visiteur, type, nom, hote, chemin, referent_hote, parametre_source, utm_source, pays, appareil, navigateur, systeme) values ${valeurs.join(",")}`);
   void jours;
 }
+
+/** Connexion Postgres du collecteur de test : par le socket du banc, sous le rôle dédié. */
+export function connexionCollecteur(b: Banc): { host: string; port: number; user: string; database: string } {
+  b.sql("alter role ana_collecteur login");
+  return { host: b.sql("show unix_socket_directories").split(",")[0]!.trim(), port: Number(b.sql("show port")), user: "ana_collecteur", database: "postgres" };
+}
