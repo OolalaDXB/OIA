@@ -1,148 +1,187 @@
 # OIA Analytics Engine · Parité avec Plausible et plan d'exécution
 
-Date : 27 novembre 2026. Remplace `06-plan.md`.
+Date : 27 novembre 2026, **révision 2** (collecte parallèle avancée en tête, exports précisés, parité des visiteurs corrigée, écran croisé reporté après la résiliation). Remplace `06-plan.md`.
 
 ## 1. Matrice de parité fonctionnelle
 
-Colonne « Plausible » : d'après ses sources et sa documentation (extraits). Colonne « OIA » : la phase où la fonction arrive, ou le choix de ne pas la faire.
+Colonne « Plausible » : d'après ses sources et sa documentation (extraits). Colonne « OIA » : l'étape où la fonction arrive, ou le choix de ne pas la faire.
 
 | Fonction | Plausible | OIA | Remarque |
 | --- | --- | --- | --- |
-| Sans cookie, script léger, SPA | Oui | **Phase 1** | |
-| Visiteurs uniques, pages vues, visites | Oui | **Phase 1** | Même définition des visiteurs sur une période (cumul des jours) |
-| Taux de rebond, durée de visite | Oui | **Phase 1** | Même convention de calcul |
-| Sources, référents | Oui | **Phase 1** | Classement à la lecture, règles versionnées |
-| Campagnes UTM | Oui | **Phase 1** | |
-| Pages, pages d'entrée, pages de sortie | Oui | **Phase 1** | |
-| Pays | Oui | **Phase 1** | |
+| Sans cookie, script léger, SPA | Oui | **Moteur** | |
+| Pages vues | Oui | **Moteur** | Parité visée, vérifiée pendant la collecte parallèle |
+| Visites | Oui | **Moteur** | Écart attendu : OIA coupe les visites à minuit, Plausible les raccorde |
+| Visiteurs uniques d'un jour | Oui | **Moteur** | Comparable |
+| Visiteurs uniques d'une période | Oui (décompte approché sur la période) | **Pas de parité** | OIA affiche des « visiteurs quotidiens cumulés », métrique propre, qui peut dépasser le chiffre de Plausible |
+| Taux de rebond, durée de visite | Oui | **Moteur** | Même convention de calcul |
+| Référents | Oui | **Moteur** | Référent observé, distinct de la campagne déclarée |
+| Campagnes UTM | Oui | **Moteur** | |
+| Pages, pages d'entrée, pages de sortie | Oui | **Moteur** | |
+| Pays | Oui | **Moteur** | |
 | Région, ville | Oui | **Non, par choix** | Minimisation des données |
-| Appareil, navigateur, système | Oui | **Phase 1** | Familles seulement, sans numéro de version |
-| Multisite, multi-tenant | Oui (équipes) | **Phase 1** | Tenancy de Visibility |
-| Tableau de bord, filtres, périodes, comparaison de périodes | Oui | **Phase 2** | Filtres croisés sur les sessions |
-| Événements personnalisés et propriétés | Oui | **Phase 2** | |
-| Objectifs et conversions | Oui | **Phase 2** | |
-| Temps réel | Oui | **Phase 2** | Fenêtre de 5 minutes |
-| Liens sortants, téléchargements, pages 404 | Oui (variantes du script) | **Phase 2** | Sous forme d'événements, par options du script |
+| Appareil, navigateur, système | Oui | **Moteur** | Familles seulement |
+| Multisite, multi-tenant | Oui (équipes) | **Moteur** | Tenancy de Visibility |
+| Qualité de collecte visible (rejets par motif) | Non | **Moteur** | |
+| Import d'historique | Depuis Google Analytics et CSV | **Mise en service** | Depuis l'export de Plausible |
+| Tableau de bord, périodes, comparaison de périodes | Oui | **Tableau de bord** | |
+| Filtres croisés | Oui | **Tableau de bord** | Agrégats seulement, avec règle des faibles effectifs : un filtre trop fin répond « effectif trop faible » |
+| Événements personnalisés, objectifs, conversions | Oui | **Tableau de bord** | |
+| Temps réel | Oui | **Tableau de bord** | Fenêtre de 5 minutes |
+| Liens sortants, téléchargements, pages 404 | Oui | **Tableau de bord** | Options du script |
+| Trafic venant des assistants IA | Canal unique, depuis juin 2026 | **Tableau de bord** | Par moteur, avec la preuve : référent observé ou campagne déclarée |
+| Export CSV | Oui | **Tableau de bord** | |
 | Temps sur la page, profondeur de défilement | Oui | **Option par site** | Double le nombre de requêtes |
-| Exclusion de pages, d'adresses, opposition du visiteur | Oui | **Phase 1** (opposition), **Phase 2** (exclusions) | |
-| Import d'historique | Depuis Google Analytics et CSV | **Phase 3** | Depuis l'export de Plausible |
-| Export CSV | Oui | **Phase 3** | |
-| Canal « assistants IA » | Oui, depuis juin 2026 | **Phase 2** | Par moteur, pas seulement par canal |
-| Tunnels de conversion | Offre Business | **Plus tard (P2)** | |
-| Parcours des visiteurs | Non | **Plus tard (P2)** | |
-| Rapports par courriel, alertes de pic | Oui | **Plus tard** | Remplacé à terme par les anomalies signalées par Shyrka |
-| Lien de tableau de bord public ou partagé, intégration en iframe | Oui | **Non prévu** | À décider selon la demande des clients |
-| Intégration Google Search Console | Oui | **Déjà là** | Données Google et Bing présentes dans Visibility |
+| Tunnels de conversion | Offre Business | **Après** | |
+| Parcours des visiteurs | Non | **Après** | Contraint par la règle des faibles effectifs |
+| Rapports par courriel, alertes de pic | Oui | **À décider** | Usage actuel inconnu : à confirmer avant résiliation |
+| Lien de tableau de bord public ou partagé | Oui | **À décider** | Idem : un lien réellement partagé à un client demande une continuité |
+| Intégration Google Search Console | Oui | **Déjà là** | Dans Visibility |
 | Revenu par conversion | Offre Business | **Non prévu** | |
-| API de statistiques | Offre Business | **Plus tard** | Les vues de contrat en tiennent lieu en interne |
-| Passage par un proxy du domaine du client | Oui | **Plus tard** | Réduit l'effet des bloqueurs |
-| Filtrage des robots par adresses de centres de données | Oui (service hébergé) | **Non en première version** | Règle d'anomalie de volume à la place ; à réévaluer |
+| API de statistiques | Offre Business | **Après** | |
+| Relais par le domaine du client | Oui | **Après** | Demande un en-tête de confiance pour l'adresse IP |
+| Filtrage par adresses de centres de données | Oui (service hébergé) | **Non en première version** | Règle d'anomalie de volume à la place |
 | **Mentions et citations dans les réponses des IA** | Non | **Déjà là** (Visibility) | |
-| **Trafic IA à côté de la visibilité IA, par moteur** | Non | **Phase 3** | Deux séries côte à côte, sans causalité |
-| **Trafic réel des pages pour prioriser les actions SEO et AEO** | Non | **Phase 3** | SEO Command |
-| **Agent qui répond sur les chiffres et signale les anomalies** | Non | **Plus tard (P2)** | Shyrka, sur calcul déterministe |
-| **Qualité de collecte visible (rejets par motif)** | Non | **Phase 1** | |
-
-Ce qu'il faut pour résilier Plausible : tout ce qui est marqué Phase 1 à 3. Ce qui est « non prévu » ou « plus tard » n'est pas utilisé aujourd'hui, à confirmer par Mickaël (liens publics et rapports par courriel en particulier).
+| **Trafic IA à côté de la visibilité IA, par moteur** | Non | **Après** | Classé P2 dans les priorités de Mickaël |
+| **Trafic réel des pages pour prioriser les actions SEO et AEO** | Non | **Après** | SEO Command |
+| **Agent qui répond sur les chiffres et signale les anomalies** | Non | **Après** | Shyrka, sur calcul déterministe et agrégats |
 
 ## 2. Plan d'exécution
 
-Les jours sont des jours de travail d'agent. Ils ne comptent ni les validations, ni l'application des migrations par Mickaël, ni les 14 jours de collecte parallèle.
+Les jours sont des jours de travail d'agent : une estimation de réalisation, hors validations et hors application des migrations par Mickaël. **Ce plan ne fixe pas de date de résiliation** : elle dépendra de l'historique récupéré, des écarts expliqués et des fonctions réellement utilisées chez Plausible.
 
-**Avis sur le calendrier proposé (J1 à J10, puis 14 jours).** Il est tenable pour une première version exploitable, à deux conditions : les migrations sont appliquées le jour où elles sont prêtes, et le tableau de bord de la phase 2 se limite au périmètre ci-dessous. Mon estimation est de 11 jours plutôt que 10. Le chemin critique n'est pas le code : c'est la validation des chiffres.
+Principe d'ordonnancement : **la collecte parallèle démarre dès que le moteur est fiable**, et ses 14 jours courent pendant la construction du tableau de bord.
 
-### Phase 1 · Moteur (J1 à J4)
+```
+J0        J1 ──────── J4,5   J5 ─ J6      J6 ──────────────── J11
+Préalables   Moteur          Mise en      Tableau de bord
+(Mickaël)                    service      ├──────── 14 jours de collecte parallèle ────────┤ J20
+                                                                          Export final, écarts, décision
+```
 
-| Étape | Contenu | Charge |
+### Étape 0 · Préalables (Mickaël)
+
+| Geste | Pourquoi maintenant |
+| --- | --- |
+| Export complet Plausible d'un **site témoin** | Donne les colonnes réelles des fichiers : l'importateur est écrit sur un vrai export, pas sur des hypothèses |
+| Choix de deux pilotes : un site déjà mesuré par Plausible et assez fréquenté pour comparer ; un site aujourd'hui non mesuré | Le premier valide les chiffres, le second valide l'ajout d'un site |
+| Sous-domaine de collecte sur un domaine Oolala, sans proxy intermédiaire | Condition de fiabilité de l'adresse IP |
+| Accord sur le second projet Vercel et son plafond de dépense | Aucune création sans accord |
+
+### Étape 1 · Moteur (J1 à J4,5)
+
+| # | Contenu | Charge |
 | --- | --- | --- |
-| 1.1 | Migration `0025_analytics.sql` : tables, partitions, fonctions `ingerer` et `calculer`, tâches `pg_cron`, RLS, vues de contrat ; tests sur Postgres jetable | 1,5 j |
-| 1.2 | `packages/analytics` : schéma d'événement, détection des robots, lecture de l'agent utilisateur, attribution, classement ; tests | 1 j |
-| 1.3 | Script et collecteur (`apps/collector`) : fonction en région `fra1`, règle de débit, plafond de dépense ; test de bout en bout au navigateur | 1 j |
-| 1.4 | Scénarios de métriques, parité TypeScript et SQL, test de charge, contrôle des licences des dépendances | 0,5 j |
+| 1.1 | Migration `analytics` : tables, partitions, `ingerer`, `calculer` ciblé, `recalculer`, tâches planifiées, rôle du collecteur, RLS, fonctions de lecture avec règle des faibles effectifs ; tests sur Postgres jetable | 2 j |
+| 1.2 | `packages/analytics` : schéma d'événement, robots, agent utilisateur, référent et campagne séparés, classement avec preuve ; tests | 1 j |
+| 1.3 | Script et collecteur : écriture confirmée, renvoi unique, région `fra1`, limite de débit, plafond de dépense, point de diagnostic du chemin réseau | 1 j |
+| 1.4 | Scénarios de métriques, test de charge chronométrant le cockpit, contrôle des licences | 0,5 j |
 
-Critères d'acceptation, mesurables :
+Critères d'acceptation :
 
-- Script : 1,5 Ko compressé au plus ; une requête par page vue ; aucun cookie ni écriture de stockage (constaté par test au navigateur).
-- Scénarios de métriques : valeurs exactes sur tous les cas de `08-metriques-et-donnees.md`, section 5.
-- Double envoi d'un même événement : une seule ligne.
+- **Réponse perdue puis renvoi : une seule page vue.** Renvoi après minuit : une seule. Vingt renvois simultanés : une seule ligne. Base indisponible : erreur renvoyée, aucune ligne, renvoi suivant réussi.
+- Scénarios de métriques : valeurs exactes, dont deux visites pour une navigation à cheval sur minuit.
+- Même adresse et même agent sur trois jours : trois identifiants que rien en base ne permet de rapprocher.
+- Aucune vue ni fonction ne rend de ligne de visite, à aucun rôle ; un filtre sous le seuil répond « effectif trop faible ».
+- Une visite sans référent portant `utm_source=chatgpt` n'apparaît jamais sous « référent IA observé ».
+- Le rôle du collecteur ne lit que le sel et n'écrit que par `ingerer` ; aucune clé de service dans la configuration du collecteur ; une ligne dont le client n'est pas celui du site est refusée par la base.
+- Script : 1,5 Ko compressé au plus ; aucun cookie ni écriture de stockage.
 - Robots : 100 % de refus sur la liste de robots, 0 refus sur la liste de navigateurs réels.
-- Charge : 10 000 événements en rafale, perte inférieure à 0,5 %, réponse du collecteur sous 150 ms au 95e centile.
-- RLS : un membre du client A ne lit rien du client B ; personne ne lit d'identifiant de visiteur ; le rôle du collecteur n'écrit que par `ingerer`.
-- Vie privée : aucune adresse IP en base ; aucun sel de plus de 48 heures.
-- Calcul : moins de 10 secondes par passage pour 100 000 événements par jour.
-- Un site ajouté par configuration reçoit son premier événement et passe à « vérifié » en moins de 10 minutes, sans toucher au code.
+- Charge : 10 000 événements en rafale, aucun événement accusé puis absent ; écriture sous 200 ms au 95e centile.
+- **Cockpit sous charge** : temps de réponse des vues de Visibility mesuré avant, puis pendant l'injection ; dégradation inférieure à 20 %. Mesure de référence conservée.
+- Aucune adresse IP en base ; aucun sel échu.
 
-### Phase 2 · Remplacer Plausible (J5 à J9)
+### Étape 2 · Mise en service de la collecte (J5 à J6)
 
-| Étape | Contenu | Charge |
+| # | Contenu | Charge |
 | --- | --- | --- |
-| 2.1 | Module Analytics du cockpit : synthèse, courbe, sources, pages, entrées et sorties, pays, appareils, campagnes ; périodes et comparaison ; états vide et non mesurable | 2,5 j |
-| 2.2 | Filtres croisés sur les sessions ; réglages du site (script à coller, statut, domaines, exclusions) | 1 j |
-| 2.3 | Événements personnalisés, objectifs, temps réel, options du script (liens sortants, téléchargements) | 1,5 j |
+| 2.1 | Importateur de l'export Plausible, écrit sur l'export du site témoin : aperçu, idempotence, lacunes déclarées | 1 j |
+| 2.2 | Pose du script sur les deux pilotes ; vérification des conditions de mise en service | 0,5 j |
+
+Conditions de mise en service, vérifiées sur **chaque** pilote avant de lancer le décompte des 14 jours :
+
+- Chemin réseau : deux appareils sur deux réseaux donnent deux identifiants et le bon pays ; aucun en-tête de relais détecté.
+- Le site non mesuré jusque-là reçoit son premier événement en moins de 10 minutes après ajout par configuration, sans toucher au code.
+- Rejets par motif lisibles ; aucun rejet « domaine non déclaré » inexpliqué.
+- Importer deux fois l'export témoin ne change aucune ligne ; toute mesure absente du fichier reste vide.
+- Disque du projet et durée des passages du moteur relevés.
+
+**Le décompte des 14 jours part ici**, et non à la fin du tableau de bord.
+
+### Étape 3 · Tableau de bord (J6 à J11), pendant la collecte parallèle
+
+| # | Contenu | Charge |
+| --- | --- | --- |
+| 3.1 | Module Analytics du cockpit : synthèse, courbe, référents, campagnes, pages, entrées et sorties, pays, appareils ; périodes et comparaison | 2,5 j |
+| 3.2 | Filtres croisés (agrégats), réglages du site, export CSV, écran d'écart | 1 j |
+| 3.3 | Événements personnalisés, objectifs, temps réel, options du script, trafic IA par moteur avec sa preuve | 1,5 j |
 
 Critères d'acceptation :
 
-- Chaque chiffre affiché se retrouve par une requête sur la vue de contrat correspondante (test par écran).
-- Chargement d'une période de 30 jours sous 1 seconde au 95e centile, à 100 000 pages vues par mois.
+- Chaque chiffre affiché se retrouve par une requête sur la vue ou la fonction de contrat correspondante.
+- « Visiteurs quotidiens cumulés » porte ce nom partout ; l'historique importé porte sa provenance et son avertissement.
+- Chargement d'une période de 30 jours sous 1 seconde au 95e centile.
 - Aucune donnée fictive pour un compte connecté ; une mesure absente s'affiche « non mesurable » avec sa raison.
-- Direction visuelle du cockpit respectée (jetons et composants de graphiques existants).
+- Direction visuelle du cockpit respectée.
 
-### Phase 3 · Migration et intégrations (J10 à J11)
+### Étape 4 · Rapprochement et décision (après 14 jours)
 
-| Étape | Contenu | Charge |
+Le rapprochement n'est **pas** quotidien et automatique : la seule source Plausible retenue est l'export CSV. Déroulé :
+
+| Qui | Quoi | Quand |
 | --- | --- | --- |
-| 3.1 | Import de l'export Plausible, aperçu avant écriture, export CSV, écran d'écart, geste de bascule | 1 j |
-| 3.2 | Pose du script sur les sites pilotes ; écran « Trafic IA » de Visibility ; vue des pages pour SEO Command | 1 j |
+| Mickaël | Export complet de chaque pilote | À la mise en service (historique), puis **à la fin des 14 jours** |
+| Mickaël, facultatif | Export intermédiaire | À mi-parcours, pour détecter tôt un écart grossier |
+| OIA | Import, puis calcul de l'écart **jour par jour, rétrospectivement**, sur toute la fenêtre | À chaque import |
 
-Critères d'acceptation :
+L'export final couvre les 14 jours : chaque journée est comparée après coup.
 
-- Importer deux fois le même export ne change aucune ligne ; l'historique s'affiche avec sa provenance.
-- Aucune valeur importée n'est inventée : toute mesure absente du fichier est nulle et affichée comme telle (test sur un export tronqué).
-- Site pilote : mentions et visites IA sur la même période, côte à côte, avec la mention « plancher ».
-
-### Phase 4 · Validation (14 jours de collecte parallèle)
-
-Plausible et OIA Analytics mesurent les mêmes sites. Relevé quotidien automatique dans `ana_ecart_v1`.
-
-| Mesure | Seuil au-delà duquel on enquête avant de résilier |
+| Mesure | Seuil au-delà duquel on enquête |
 | --- | --- |
 | Pages vues par jour | Écart de plus de 5 % |
-| Visites par jour | Écart de plus de 10 % |
+| Visites par jour | Écart de plus de 10 %, hors effet attendu de la coupure à minuit |
 | Visiteurs par jour | Écart de plus de 10 % |
-| Classement des dix premières sources et des dix premières pages | Différence d'ordre non expliquée |
+| Dix premiers référents et dix premières pages | Différence d'ordre non expliquée |
 | Taux de rebond | Écart de plus de 5 points |
 | Jours sans donnée | Aucun |
+| Cockpit | Dégradation de plus de 20 % du temps de réponse de Visibility |
 | Coût Vercel réel par million de pages vues | Plus du double de l'estimation |
 
-Ces seuils sont des déclencheurs d'enquête, pas des objectifs à atteindre en ajustant le calcul : deux outils ne comptent jamais exactement pareil, et un écart expliqué (bloqueurs, robots) est acceptable. **La résiliation de Plausible est un geste de Mickaël**, après un dernier export importé et vérifié.
+Ce sont des déclencheurs d'enquête, pas des cibles à atteindre en ajustant le calcul. Le livrable de cette étape est une **note d'écart par site** : combien de pages vues, combien de visites à référent IA observé, et pourquoi chaque chiffre diffère de Plausible.
 
-### Après (P2 de la liste de Mickaël)
+**La résiliation est un geste de Mickaël**, quand trois conditions sont réunies : écarts expliqués ; dernier export importé, vérifié et conservé hors dépôt ; solution de continuité pour toute fonction Plausible réellement utilisée (liens partagés, rapports par courriel).
 
-Parcours, tunnels, détection d'anomalies racontée par Shyrka, API publique, proxy par domaine client : non chiffrés ici, à planifier une fois Plausible résilié.
+### Après la résiliation
+
+Écran croisé Visibility et Analytics, vue des pages pour SEO Command, anomalies racontées par Shyrka, parcours, tunnels, API, relais par domaine client. Non chiffrés ici.
 
 ## 3. Risques
 
 | # | Risque | Parade |
 | --- | --- | --- |
 | R1 | Métrique fausse sans que personne ne le voie | Scénarios aux valeurs calculées à la main ; collecte parallèle ; une définition écrite par métrique |
-| R2 | Robots non filtrés qui gonflent les chiffres | Compteur de rejets ; règle d'anomalie de volume ; comparaison avec Plausible. Liste d'adresses de centres de données en réserve |
-| R3 | Perte d'événements en pointe (pas de file d'attente) | Test de charge ; taux de perte suivi ; file à ajouter si le seuil de 0,5 % est dépassé |
-| R4 | La collecte dégrade le cockpit (base partagée) | Seuils de l'ADR 0002 ; projet dédié prêt à être décidé |
-| R5 | Facture Vercel gonflée par du trafic abusif | Limite de débit ; plafond de dépense avec alerte |
-| R6 | Conformité : l'exemption de consentement est visée mais non confirmée par un juriste | Relecture juridique avant toute promesse commerciale ; conception au plus strict par défaut |
-| R7 | Bloqueurs de contenu qui apprennent le domaine de collecte | Proxy par domaine client, plus tard |
-| R8 | Historique Plausible incomplet (colonnes absentes, données importées exclues de l'export) | Lacunes déclarées, jamais comblées |
-| R9 | Dépôt public : mécanismes du produit lisibles par tous | Décision de Mickaël sur un dépôt privé avant de commencer |
-| R10 | Cockpit synchronisé avec Lovable | Commits simples, pas de réécriture d'historique |
-| R11 | Dépendance involontaire sous licence contaminante | Contrôle automatique des licences au build |
-| R12 | Trafic IA sous-compté pris pour une mesure exacte | Mention « plancher » permanente ; « direct » affiché à côté |
+| R2 | Événement compté deux fois ou perdu | Écriture confirmée, dédoublonnage sous verrou, tests de réponse perdue |
+| R3 | Ré-identification par chaînage des jours ou par filtres fins | Une seule empreinte, aucune ligne de visite exposée, règle des faibles effectifs |
+| R4 | Robots non filtrés | Compteur de rejets ; règle d'anomalie de volume ; comparaison avec Plausible |
+| R5 | La collecte dégrade le cockpit (base partagée) | Recalcul ciblé ; temps de réponse de Visibility mesuré ; arbitrage sur signal, quel que soit le volume |
+| R6 | Écriture synchrone : une base lente ralentit ou fait échouer la collecte | Renvoi unique ; taux d'erreur suivi ; file durable à ajouter si le taux le justifie |
+| R7 | Adresse IP d'un proxy au lieu de celle du visiteur | Sous-domaine sans proxy ; test du chemin réseau sur chaque pilote |
+| R8 | Facture Vercel gonflée par du trafic abusif | Limite de débit ; plafond de dépense avec alerte |
+| R9 | Conformité : exemption de consentement visée, non confirmée par un juriste ; seuil des faibles effectifs à caler sur la grille de la CNIL | Relecture juridique avant toute promesse commerciale |
+| R10 | Historique Plausible incomplet | Lacunes déclarées, jamais comblées |
+| R11 | Fonction Plausible utilisée sans qu'on le sache (lien partagé, rapport mensuel) | Inventaire par Mickaël avant résiliation |
+| R12 | Dépôt public : mécanismes du produit lisibles | Décision de Mickaël sur un dépôt privé avant le premier commit de code |
+| R13 | Cockpit synchronisé avec Lovable | Commits simples, pas de réécriture d'historique |
+| R14 | Dépendance sous licence contaminante | Contrôle automatique des licences au build |
+| R15 | Trafic IA sous-compté, ou source déclarée prise pour une preuve | Mention « plancher » ; référent observé et campagne déclarée séparés |
 
-## 4. Ce qu'il faut de Mickaël avant de commencer
+## 4. Décisions : état
 
-1. Validation de l'ADR 0002, dont le maintien dans la base OIA (0 $).
-2. Dépôt : code d'OIA Analytics dans le dépôt public actuel, ou dans un dépôt privé ?
-3. Branche : la session ne peut pousser que sur `claude/oia-analytics-visibility-flmw7u`.
-4. Domaine du point de collecte (un sous-domaine d'un domaine déjà possédé : aucun achat).
-5. Sites pilotes pour la collecte parallèle.
-6. Confirmation de ce qui est utilisé aujourd'hui chez Plausible parmi les fonctions « non prévues » (liens publics, rapports par courriel).
-7. Accord pour créer un second projet Vercel dans l'équipe existante (pas de frais fixe ; usage facturable estimé à moins de 1 $ par mois au premier palier).
+| # | Sujet | État |
+| --- | --- | --- |
+| 1 | Moteur propriétaire, schéma `analytics` dans la base OIA pour le pilote | Accord de principe recommandé par la relecture ; **validation d'implémentation attendue de Mickaël** sur cette révision 2 |
+| 2 | Dépôt | Recommandation de la relecture : dépôt privé pour le collecteur et le moteur, contrat des vues et intégration cockpit dans OIA. **À confirmer par Mickaël**, qui crée le dépôt |
+| 3 | Branche | Branche de session pour la revue documentaire. Fusion vers `main` sur une révision approuvée |
+| 4 | Sous-domaine et pilotes | **Noms à donner par Mickaël** |
+| 5 | Liens partagés et rapports par courriel | **Usage à vérifier par Mickaël** |
+| 6 | Second projet Vercel | Favorable ; **création et plafond soumis à l'accord explicite de Mickaël** |
+| 7 | Écran croisé Visibility et Analytics | Reporté après la résiliation, conformément au classement P2 de Mickaël |

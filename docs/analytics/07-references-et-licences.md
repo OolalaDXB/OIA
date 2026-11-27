@@ -37,7 +37,7 @@ Règle retenue : **aucune dépendance sous AGPL, GPL ou LGPL, aucune copie de co
 | --- | --- | --- | --- |
 | Formule | Hachage du site, de l'IP, de l'agent, d'un sel et d'un secret | SipHash du sel, de l'agent, de l'IP et du domaine | HMAC-SHA-256 du sel sur site, IP et agent, tronqué à 16 octets |
 | Sel | **Dérivé** de la date et d'un secret fixe : jamais supprimé, donc recalculable par qui détient le secret | 16 octets **aléatoires**, en base, rotation quotidienne à 00:00 UTC, **supprimés après 48 h** | Modèle Plausible : sel aléatoire quotidien, supprimé après 48 h. Passé ce délai, plus personne, nous compris, ne peut relier un identifiant à une adresse IP |
-| Continuité à minuit | Sans objet (sel mensuel) | Recherche aussi la session sous le sel de la veille | Identique : le collecteur calcule l'identifiant sous le sel du jour et celui de la veille |
+| Continuité à minuit | Sans objet (sel mensuel) | Recherche aussi la session sous le sel de la veille | **Non repris** : conserver l'empreinte de la veille permettrait de chaîner les jours. Visites coupées à minuit, heure du site |
 
 ### Sessions, rebond, durée
 
@@ -53,7 +53,7 @@ Règle retenue : **aucune dépendance sous AGPL, GPL ou LGPL, aucune copie de co
 - Plausible : `uniq(user_id)` sur la période. L'identifiant changeant chaque jour, **une même personne revenue deux jours compte deux fois**, et le décompte est approché.
 - Umami : dédoublonnage sur le mois civil, double compte d'un mois à l'autre.
 
-Conséquence : sur une période, le « nombre de visiteurs uniques » de Plausible est en pratique la somme des visiteurs uniques quotidiens. Nous retenons cette définition, **en la nommant** (« visiteurs uniques par jour, cumulés »), ce qui rend l'historique importé de Plausible comparable au nôtre. Elle remplace la règle du premier cadrage (« ne jamais sommer les visiteurs »).
+Conséquence (corrigée en révision 2) : le chiffre de Plausible sur une période est proche d'une somme de visiteurs quotidiens, **sans lui être égal** : son sel tourne à minuit UTC alors que ses jours suivent le fuseau du site, et son décompte est approché. La somme des jours de son export peut donc dépasser ce que son tableau de bord affichait. Nous retenons « visiteurs quotidiens cumulés » comme métrique propre à OIA, nommée, **sans revendiquer de parité**.
 
 ### Filtrage des robots et des abus
 
@@ -78,7 +78,7 @@ Retenu : le modèle à deux niveaux de Plausible (événements, sessions), dans 
 - Plausible : `utm_source`, puis `source`, puis `ref`, puis l'en-tête référent. Référent ignoré s'il est sur le même hôte. Attribution fixée au début de la session.
 - Umami : conserve les valeurs brutes, classe à la lecture.
 
-Retenu : précédence de Plausible, attribution fixée à la première page de la session, valeurs brutes conservées sur la session, **classement à la lecture** par des tables de règles versionnées (dont `ai_referrers`).
+Retenu : attribution fixée à la première page de la session ; **référent observé et campagne déclarée conservés dans des champs séparés**, jamais fondus ; **classement à la lecture** par des tables de règles versionnées (dont `ai_referrers`), chaque classement portant sa preuve.
 
 ### Domaines d'assistants IA relevés dans les deux outils
 
