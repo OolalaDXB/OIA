@@ -628,6 +628,22 @@ language sql stable set search_path = '' as $$
    order by char_length(r.motif) desc limit 1
 $$;
 
+-- Changer une règle sans déploiement : la règle en vigueur est retirée, la suivante prend la version
+-- d'après. Rien n'est modifié ni supprimé autrement : l'historique des règles reste lisible.
+-- p_moteur null : simple retrait. Réservée au service (aucun droit accordé aux comptes connectés).
+create function analytics.classer_referent(p_type text, p_motif text, p_moteur text, p_justification text, p_par text) returns int
+language plpgsql set search_path = '' as $$
+declare v int;
+begin
+  select coalesce(max(version), 0) into v from analytics.ai_referrers where type_motif = p_type and motif = lower(p_motif);
+  update analytics.ai_referrers set retire_le = current_date where type_motif = p_type and motif = lower(p_motif) and retire_le is null;
+  if p_moteur is not null then
+    insert into analytics.ai_referrers (type_motif, motif, moteur, version, justification, cree_par)
+    values (p_type, lower(p_motif), p_moteur, v + 1, p_justification, p_par);
+  end if;
+  return v + 1;
+end $$;
+
 -- Contrôle commun : appartenance de l'appelant au client du site, et droit de l'usage demandé.
 -- Rend le mode du site. p_usage : 'cockpit' ou 'integration' (Visibility, SEO Command, Shyrka).
 create function analytics.autoriser(p_site text, p_fonction text, p_usage text) returns text
@@ -758,9 +774,9 @@ begin
     return query select false, 'non disponible sur cette période : les filtres croisés demandent des sessions mesurées par OIA Analytics', null::bigint, null::bigint, null::bigint, null::bigint;
     return;
   end if;
-  select count(*) filter (where ok), count(*), sum(pages_vues) filter (where ok), count(*) filter (where ok and rebond), sum(duree_s) filter (where ok)
+  select count(*) filter (where x.ok), count(*), sum(x.pv) filter (where x.ok), count(*) filter (where x.ok and x.reb), sum(x.dur) filter (where x.ok)
     into v_n, v_total, v_pv, v_reb, v_dur
-  from (select s.pages_vues, s.rebond, s.duree_s,
+  from (select s.pages_vues as pv, s.rebond as reb, s.duree_s as dur,
                (to_jsonb(s) - 'visiteur' - 'session_id') @> p_filtres as ok
         from analytics.session s where s.site_id = p_site and s.jour between p_du and p_au) x;
   if v_n < v_seuil or (v_total - v_n > 0 and v_total - v_n < v_seuil) then
@@ -885,6 +901,8 @@ grant execute on function analytics.config_site(text), analytics.sel_du_jour(dat
 -- Service (import, administration) : tables d'agrégats et de configuration, pas les événements ni le sel.
 grant select, insert, update, delete on analytics.sites, analytics.daily to service_role;
 grant select on analytics.rejet, analytics.passage, analytics.alerte, analytics.ai_referrers, analytics.parametre to service_role;
+grant select, insert, update on analytics.ai_referrers to service_role;
+grant execute on function analytics.classer_referent(text, text, text, text, text) to service_role;
 
 commit;
 

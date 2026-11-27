@@ -7,7 +7,7 @@ import { creerCollecteur, type Depot, type Options } from "./handler.js";
  * Serveur local pour les tests de bout en bout : le collecteur, le script, et des pages de test.
  * L'adresse du visiteur vient de l'en-tête de test `x-test-ip` (jamais utilisé en production).
  */
-export async function demarrerServeur(depot: Depot, pages: Record<string, string>, opts: Partial<Options> = {}): Promise<{ url: string; fermer(): Promise<void>; requetes: { methode: string; chemin: string; corps: string }[] }> {
+export async function demarrerServeur(depot: Depot, pages: (hote: string, chemin: string) => string | null, opts: Partial<Options> = {}): Promise<{ url: string; fermer(): Promise<void>; requetes: { methode: string; chemin: string; corps: string }[] }> {
   const requetes: { methode: string; chemin: string; corps: string }[] = [];
   const collecter = creerCollecteur(depot, {
     adresseDe: (req) => req.headers.get("x-test-ip") ?? "203.0.113.7",
@@ -28,7 +28,7 @@ export async function demarrerServeur(depot: Depot, pages: Record<string, string
       res.writeHead(r.status, Object.fromEntries(r.headers)).end(await r.text());
       return;
     }
-    const page = pages[chemin] ?? pages["*"];
+    const page = pages((req.headers.host ?? "").split(":")[0]!, chemin);
     if (page) { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(page); return; }
     res.writeHead(404).end();
   });
