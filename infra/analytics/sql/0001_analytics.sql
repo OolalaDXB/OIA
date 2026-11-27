@@ -513,20 +513,20 @@ declare
   x record; v_err text;
 begin
   if not pg_try_advisory_lock(hashtext('analytics.calculer')) then return; end if;
-  begin
-    for r in select site_id, jour from analytics.a_calculer order by marque_le limit p_max loop
+  for r in select site_id, jour from analytics.a_calculer order by marque_le limit p_max loop
+    begin
       -- La suppression attend les écritures en cours sur ce couple, puis précède la lecture des événements.
       delete from analytics.a_calculer a where a.site_id = r.site_id and a.jour = r.jour;
       if found then
         select * into x from analytics.calculer_jour(r.site_id, r.jour);
         v_couples := v_couples + 1; v_lus := v_lus + x.evenements_lus; v_ecrites := v_ecrites + x.sessions_ecrites;
       end if;
-      commit;
-    end loop;
-  exception when others then
-    v_err := sqlerrm;
-    rollback;
-  end;
+    exception when others then
+      v_err := r.site_id || ' ' || r.jour || ' : ' || sqlerrm;   -- le couple en échec garde sa marque
+    end;
+    commit;                                                       -- une validation par couple
+    exit when v_err is not null;
+  end loop;
   insert into analytics.passage (debute_le, duree_ms, couples, evenements_lus, sessions_ecrites, erreur)
   values (v_debut, (extract(epoch from clock_timestamp() - v_debut) * 1000)::int, v_couples, v_lus, v_ecrites, v_err);
   commit;
