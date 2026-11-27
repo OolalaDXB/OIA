@@ -438,22 +438,32 @@ begin
   end if;
 
   -- Une visite : au moins une page vue. Attribution fixée à la première page.
+  -- Jointures par (visiteur, numéro de visite) : coût linéaire en nombre d'événements.
   insert into _ana_s
+  with g as (
+    select visiteur, n_visite, min(recu_le) as debut, max(recu_le) as fin,
+           count(*) filter (where type = 1)::int as pages_vues, count(*) filter (where type = 2)::int as evenements
+    from _ana_e group by visiteur, n_visite having count(*) filter (where type = 1) >= 1
+  ), pe as (
+    select distinct on (e.visiteur, e.n_visite) e.* from _ana_e e where e.type = 1 order by e.visiteur, e.n_visite, e.recu_le, e.id
+  ), ps as (
+    select distinct on (e.visiteur, e.n_visite) e.visiteur, e.n_visite, e.chemin from _ana_e e where e.type = 1
+    order by e.visiteur, e.n_visite, e.recu_le desc, e.id desc
+  )
   select p_site, v_client,
          md5(p_site || ':' || encode(g.visiteur, 'hex') || ':' || extract(epoch from g.debut)::text)::uuid,
          p_jour, g.debut, g.fin, g.visiteur, g.pages_vues, g.evenements,
          (g.pages_vues = 1 and g.evenements = 0), extract(epoch from g.fin - g.debut)::int,
          pe.chemin, ps.chemin, pe.referent_hote, pe.parametre_source, pe.utm_source, pe.utm_medium, pe.utm_campaign,
          pe.utm_content, pe.utm_term, pe.pays, pe.appareil, pe.navigateur, pe.systeme
-  from (
-    select visiteur, n_visite, min(recu_le) as debut, max(recu_le) as fin,
-           count(*) filter (where type = 1)::int as pages_vues, count(*) filter (where type = 2)::int as evenements
-    from _ana_e group by visiteur, n_visite having count(*) filter (where type = 1) >= 1
-  ) g
-  cross join lateral (select e.* from _ana_e e where e.visiteur = g.visiteur and e.n_visite = g.n_visite and e.type = 1
-                       order by e.recu_le, e.id limit 1) pe
-  cross join lateral (select e.chemin from _ana_e e where e.visiteur = g.visiteur and e.n_visite = g.n_visite and e.type = 1
-                       order by e.recu_le desc, e.id desc limit 1) ps;
+  from g
+  join pe on pe.visiteur = g.visiteur and pe.n_visite = g.n_visite
+  join ps on ps.visiteur = g.visiteur and ps.n_visite = g.n_visite;
+
+  -- Les événements hors visite (aucune page vue dans leur séquence) ne comptent dans aucun agrégat.
+  delete from _ana_e e using (
+    select visiteur, n_visite from _ana_e group by visiteur, n_visite having count(*) filter (where type = 1) = 0) x
+  where e.visiteur = x.visiteur and e.n_visite = x.n_visite;
 
   -- Sessions : suppression des lignes devenues obsolètes, écriture des seules lignes nouvelles ou changées.
   delete from analytics.session s
@@ -493,7 +503,7 @@ begin
   select p_site, v_client, p_jour, 'oia_analytics', 'page', e.chemin, count(distinct e.visiteur),
          count(distinct (e.visiteur, e.n_visite)), count(*), v_lot
   from _ana_e e
-  where e.type = 1 and exists (select 1 from _ana_s s where s.visiteur = e.visiteur)
+  where e.type = 1
   group by e.chemin;
 
   insert into analytics.daily (site_id, client_id, jour, provenance, dimension, cle, visiteurs, visites, occurrences, lot)
