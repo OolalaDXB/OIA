@@ -4,7 +4,7 @@ Tu travailles seul cette nuit. Mickaël dort : **il n'y aura aucune réponse ava
 
 Objet : passer du cadrage au code. Construire le moteur d'OIA Analytics (schéma, ingestion, calcul des sessions et des agrégats, script, collecteur, fonctions de lecture) et le prouver par des tests exécutés, **sur des données synthétiques uniquement**.
 
-Décision de Mickaël : GO sur l'ADR 0002 en révision 2. Moteur propriétaire, aucun fork, aucun moteur tiers, base Supabase OIA existante avec un schéma dédié, code du moteur et du collecteur dans un dépôt privé.
+Décision de Mickaël : GO sur l'ADR 0002 en révision 2, et GO sur ce mandat (version du 27 novembre au soir, avec les quatre précisions de la dernière relecture : tests du consentement, détails d'implémentation dans le dépôt privé seulement, intégrations limitées en mode essentiel, complétude du moteur avant le nombre de tâches). Moteur propriétaire, aucun fork, aucun moteur tiers, base Supabase OIA existante avec un schéma dédié, code du moteur et du collecteur dans un dépôt privé.
 
 Références, à lire en entier avant la première ligne de code, dans le dépôt `OolalaDXB/OIA`, branche `claude/oia-analytics-visibility-flmw7u`, dossier `docs/analytics/` :
 
@@ -74,6 +74,10 @@ Sans le premier point, la nuit ne produit presque rien.
 
 Dans le périmètre : l'étape 1 du plan (moteur) en entier, l'importateur CSV sur fixtures (T10), le contrat de lecture (T11).
 
+**Priorité si le temps manque : un moteur complet et réellement testé plutôt que onze tâches entamées.** Ordre de valeur : T0 à T3 (schéma, ingestion, moteur), puis T4 à T6 (logique, script, collecteur), puis T7 (lecture), T9 (charge) et T8 (surveillance). T10 et T11 viennent en dernier. Ne commence pas une tâche tant que la précédente n'a pas ses tests exécutés ; ne laisse pas une tâche à moitié faite pour en ouvrir une autre.
+
+Ne cherche jamais à rapprocher artificiellement un résultat de celui de Plausible : nos métriques ont leurs propres définitions, et un écart s'explique, il ne s'ajuste pas.
+
 Hors périmètre cette nuit : tableau de bord, écran croisé avec Visibility, SEO Command, Shyrka, déploiement, parcours, tunnels, API publique. Pas de file d'attente, pas de base analytique tierce, pas de nouvelle infrastructure.
 
 ---
@@ -84,7 +88,7 @@ Fichier : `reports/2026-11-28-nuit.md` dans `OIA-Analytics`. Crée-le à T0, com
 
 1. **En une page** : ce qui fonctionne, ce qui ne fonctionne pas, ce qui bloque la collecte réelle.
 2. **Tâches** : pour chacune, état (faite, partielle, échouée, non commencée), commits, commande de test, décompte (passés, échoués).
-3. **Critères d'acceptation** : le tableau de la section 5, rempli avec la valeur constatée.
+3. **Critères d'acceptation** : le tableau de la section 5 (30 critères), rempli avec la valeur constatée.
 4. **Mesures** : durées et volumes relevés, avec la mention « locale ».
 5. **Écarts et choix** : tout ce qui diffère des documents de cadrage, et pourquoi.
 6. **Questions pour Mickaël** : une ligne par décision attendue, avec ce qu'elle débloque.
@@ -114,8 +118,10 @@ Colonne `mode` sur `analytics.sites`, valeur par défaut `essentiel`.
 
 - Le mode est appliqué **au plus près de la collecte** : une donnée interdite par le mode ne doit jamais atteindre la base, et pas seulement être masquée à la lecture. Test : en mode `essentiel`, aucune colonne `utm_*` ni `proprietes` n'est jamais non nulle, quoi que le navigateur envoie.
 - Signal de consentement : une fonction du script (`oia('consent', true | false)`) appelée par l'outil de consentement du site. Le script ne stocke pas le consentement : c'est le site qui le porte.
+- En mode `avance` avec `consentement_requis` : **aucun événement avant le signal d'acceptation** (ni envoi différé, ni mise en file des pages vues antérieures) ; collecte à partir de l'acceptation ; **arrêt immédiat au retrait**, y compris pour les envois en attente de renvoi. Chaque événement porte un indicateur de consentement, et **le collecteur refuse tout événement incompatible avec la configuration du site** (événement sans consentement pour un site qui l'exige, campagne ou propriété pour un site `essentiel`), en le comptant dans les rejets : le script n'est jamais la seule barrière.
 - Passer un site de `essentiel` à `avance` ne rend rien de rétroactif.
 - Toute fonction de lecture, pour le cockpit comme pour Visibility, SEO Command et Shyrka, respecte le mode du site : elle ne rend que ce que le mode autorise.
+- **Intégrations en mode `essentiel`** : la grille restreint les intégrations externes et les finalités marketing, mais admet la réutilisation de données effectivement anonymisées, sous conditions (rapporté par la relecture, pages 2 et 4 ; non relu). En conséquence, Visibility, SEO Command et Shyrka ne reçoivent d'un site `essentiel` que les sorties anonymisées des fonctions de contrat (agrégats arrondis, jamais de session ni d'événement), et aucune sortie destinée à une finalité marketing. Le contrat porte, pour chaque fonction, un drapeau « utilisable par les intégrations en mode essentiel ». Dans le doute, la fonction ne l'est pas.
 
 ### 3.2 Anonymisation des résultats
 
@@ -125,7 +131,7 @@ Colonne `mode` sur `analytics.sites`, valeur par défaut `essentiel`.
 
 ### 3.3 Adresse IP et droit d'opposition
 
-- L'adresse IP n'est jamais écrite, journalisée ni renvoyée. Prévois un paramètre de troncature avant usage (dernier octet en IPv4, 80 derniers bits en IPv6), **activé par défaut en mode `essentiel`**, et mesure dans un test son effet sur le décompte des visiteurs. Si la grille lue à T0 dit autre chose, suis la grille et consigne-le.
+- L'adresse IP n'est jamais écrite, journalisée ni renvoyée. Troncature avant tout usage (dernier octet en IPv4, 80 derniers bits en IPv6), **toujours active en mode `essentiel`** : la relecture confirme que la grille recommande de tronquer l'adresse IPv4 (pages 2 et 4). Elle reste un paramètre en mode `avance`. Mesure dans un test son effet sur le décompte des visiteurs et consigne-le : c'est une limite à expliquer au client, pas à corriger.
 - Opposition du visiteur : un drapeau posé par le visiteur dans le stockage local de son navigateur, à sa demande explicite, que le script lit avant tout envoi et qui persiste. C'est la seule écriture de stockage du script, et elle n'a lieu que sur ce geste. Fournis la fonction qui le pose et celle qui le retire.
 
 ### 3.4 Données personnelles dans les adresses et les propriétés
@@ -239,10 +245,11 @@ Injecte 10 000 puis 100 000 événements synthétiques répartis sur plusieurs s
 
 Sur l'export témoin s'il a été fourni (jamais commité), sinon sur des fixtures synthétiques bâties d'après les colonnes documentées, en le disant. Aperçu avant écriture, écriture par jour entier, lacunes déclarées, refus d'un fichier illisible avec le numéro de ligne. Tests : double import sans effet ; export tronqué (mesure absente = vide, jamais zéro) ; export plus long qui recouvre le premier.
 
-### T11 · Contrat public et mise à jour du cadrage (dépôt `OIA`)
+### T11 · Contrat d'interface (dépôt `OIA`) et documentation interne (dépôt privé)
 
-- `docs/interface/contrat-donnees-analytics.md` : noms, paramètres et colonnes des fonctions de lecture, comportement par mode, limites de 3.8. Aucun détail d'implémentation.
-- Mets à jour `docs/analytics/08-metriques-et-donnees.md` (révision 3 : modes, conservation, référent, anonymisation) et la matrice de `10-parite-et-plan.md` là où la nuit a changé quelque chose. Pas de nouveau cycle de cadrage : des corrections datées, pas de réécriture.
+- Dans `OIA`, **un seul fichier** : `docs/interface/contrat-donnees-analytics.md`. Noms, paramètres et colonnes des fonctions de lecture, comportement par mode, drapeau d'usage par les intégrations, limites de 3.8, définitions des métriques telles qu'un client les lit. **Aucun algorithme, aucun schéma interne, aucun mécanisme de calcul, aucune règle de filtrage des robots.**
+- Dans `OIA-Analytics` : `docs/modele-interne.md`, la révision 3 du modèle de données et des mécanismes (modes, conservation, référent, anonymisation, concurrence). C'est désormais là que vit le détail.
+- **Ne modifie plus `docs/analytics/` dans le dépôt public**, hormis une ligne en tête de `08-metriques-et-donnees.md` indiquant que la suite du modèle est tenue dans le dépôt privé. Ne supprime ni ne réécris rien de ce qui y est déjà publié : la décision sur ces documents revient à Mickaël.
 
 ---
 
@@ -274,6 +281,12 @@ Sur l'export témoin s'il a été fourni (jamais commité), sinon sur des fixtur
 | 22 | Charge locale | 0 événement accusé puis absent ; mesures relevées |
 | 23 | Licences | Aucune dépendance hors liste d'autorisation |
 | 24 | Import | Double import sans effet ; aucune valeur inventée |
+| 25 | Mode `avance`, avant consentement | 0 requête émise par le script, 0 ligne en base, sur une navigation de plusieurs pages |
+| 26 | Mode `avance`, après acceptation | Collecte à partir de l'acceptation seulement ; les pages vues avant ne sont pas rattrapées |
+| 27 | Mode `avance`, après retrait | 0 requête après le retrait, renvois en attente compris |
+| 28 | Événement incompatible avec la configuration du site | Refusé par le collecteur et compté dans les rejets, même si le script est contourné |
+| 29 | Intégrations en mode `essentiel` | Aucune fonction non marquée utilisable ne rend de donnée à Visibility, SEO Command ou Shyrka |
+| 30 | Dépôt public | Un seul fichier ajouté (le contrat), sans détail d'implémentation |
 
 Un critère non atteint est écrit non atteint, avec le diagnostic.
 
