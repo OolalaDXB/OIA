@@ -81,9 +81,15 @@ export const LIBELLE_CLE: Record<string, string> = { "(aucun)": "Accès direct o
 export const LIBELLE_STATUT: Record<SiteAnalytics["statut_script"], string> = { en_attente: "En attente du premier envoi", verifie: "Le script remonte des données", muet: "Le site n'émet plus" };
 
 /** Lignes d'une ventilation, avec leur part du total affiché (jamais d'une valeur absente). */
-export function parts(lignes: LigneVentilation[], mesure: "visites" | "pages_vues") {
+const nomsPays = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(["fr"], { type: "region" }) : null;
+/** Nom français d'un pays à partir de son code ; le code tel quel s'il est inconnu. */
+export function pays(code: string) {
+  if (!/^[A-Z]{2}$/.test(code)) return LIBELLE_CLE[code] ?? code;
+  try { return nomsPays?.of(code) ?? code; } catch { return code; }
+}
+export function parts(lignes: LigneVentilation[], mesure: "visites" | "pages_vues", dimension?: Dimension) {
   const total = lignes.reduce((s, l) => s + (l[mesure] ?? 0), 0);
-  return lignes.map((l) => ({ cle: l.cle, libelle: LIBELLE_CLE[l.cle] ?? l.cle, valeur: l[mesure], part: total > 0 && l[mesure] !== null ? (l[mesure] as number) / total : null }));
+  return lignes.map((l) => ({ cle: l.cle, libelle: dimension === "pays" ? pays(l.cle) : LIBELLE_CLE[l.cle] ?? l.cle, valeur: l[mesure], part: total > 0 && l[mesure] !== null ? (l[mesure] as number) / total : null }));
 }
 /** Trafic IA regroupé par moteur ; les preuves restent des lignes distinctes, jamais sommées. */
 export function parMoteur(lignes: LigneIa[]) {

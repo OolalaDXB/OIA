@@ -41,8 +41,8 @@ export function CourbeVisites({ serie }: { serie: JourSerie[] }) {
   </figure>;
 }
 
-function Ventilation({ titre, lignes, mesure, chargement }: { titre: string; lignes: LigneVentilation[] | undefined; mesure: "visites" | "pages_vues"; chargement: boolean }) {
-  const l = parts(lignes ?? [], mesure);
+function Ventilation({ titre, lignes, mesure, chargement, dimension }: { titre: string; lignes: LigneVentilation[] | undefined; mesure: "visites" | "pages_vues"; chargement: boolean; dimension: Dimension }) {
+  const l = parts(lignes ?? [], mesure, dimension);
   return <Section titre={titre} aside={<span className="text-xs text-tertiary">{mesure === "visites" ? "Visites" : "Pages vues"}</span>}>
     {chargement ? <p className="text-sm text-muted-foreground">Chargement…</p>
       : l.length === 0 ? <p className="text-sm text-muted-foreground">Aucune ligne à afficher sur cette période.</p>
@@ -133,7 +133,7 @@ export function VueAnalytics({ maintenant }: { maintenant?: Date }) {
       <p className="mt-4 border-t border-border pt-3 text-xs text-tertiary" data-mention="plancher">{MENTION_PLANCHER} Les lignes d'un même assistant ne s'additionnent pas.</p>
     </Section>
 
-    <div className="grid gap-6 lg:grid-cols-2">{VENTILATIONS.map((x) => <Ventilation key={x.dimension} titre={x.titre} mesure={x.mesure} lignes={ventilations?.[x.dimension]} chargement={connecte && ventQ.isLoading} />)}</div>
+    <div className="grid gap-6 lg:grid-cols-2">{VENTILATIONS.map((x) => <Ventilation key={x.dimension} dimension={x.dimension} titre={x.titre} mesure={x.mesure} lignes={ventilations?.[x.dimension]} chargement={connecte && ventQ.isLoading} />)}</div>
 
     <Section titre="Qualité de la collecte" aside={<span className="text-xs text-tertiary">Ce qui a été écarté, et pourquoi</span>}>
       {rejets.length === 0 ? <p className="text-sm text-muted-foreground">Aucun envoi écarté sur cette période.</p>

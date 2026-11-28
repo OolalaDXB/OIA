@@ -42,6 +42,7 @@ describe("analytics : calculs de présentation", () => {
     const p = parts([vent("google.com", 60), vent("(aucun)", 40), vent("x.test", null)], "visites");
     expect(p.map((x) => [x.libelle, x.part])).toEqual([["google.com", 0.6], ["Accès direct ou référent absent", 0.4], ["x.test", null]]);
     expect(parts([], "visites")).toEqual([]);
+    expect(parts([vent("FR", 10), vent("(inconnu)", 5), vent("ZZ9", 1)], "visites", "pays").map((x) => x.libelle)).toEqual(["France", "Inconnu", "ZZ9"]);
   });
   it("le trafic IA est regroupé par moteur sans jamais additionner les preuves", () => {
     const m = parMoteur([ia("chatgpt", "campagne_declaree", 60), ia("copilot", "referent_observe", 25), ia("chatgpt", "referent_observe", 215)]);
