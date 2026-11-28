@@ -5,6 +5,7 @@
   var point = s.getAttribute("data-api") || new URL(s.src).origin + "/e";
   var avance = s.getAttribute("data-mode") == "avance";
   var consentementRequis = avance && s.getAttribute("data-consentement") != "non";
+  var depart = s.getAttribute("data-depart") == "oui", parti = 1;
   var consenti = !consentementRequis, premiere = 1, dernier, attente = 0;
 
   // Opposition du visiteur : seule lecture de stockage, posée par lui seul.
@@ -56,6 +57,7 @@
     if (dernier === L.pathname) return;
     if (inerte()) return;
     dernier = L.pathname;
+    parti = 0;
     envoyer(1);
   }
 
@@ -66,6 +68,11 @@
     w.addEventListener("popstate", page);
   }
   w.addEventListener("pageshow", function (e) { if (e.persisted) { dernier = 0; page(); } });
+
+  // Signal de départ (option du site) : un envoi quand la page est quittée, pour mesurer sa durée.
+  if (depart) d.addEventListener("visibilitychange", function () {
+    if (d.visibilityState == "hidden" && !parti) { parti = 1; envoyer(3); }
+  });
 
   var file = w.oia && w.oia.q || [];
   w.oia = function (commande, a, b) {

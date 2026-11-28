@@ -18,7 +18,7 @@ export type Charge = z.infer<typeof Charge>;
 
 export interface ConfigSite {
   site_id: string; domaines: string[]; fuseau: string; actif: boolean;
-  mode: "essentiel" | "avance"; consentement_requis: boolean; tronquer_ip: boolean;
+  mode: "essentiel" | "avance"; consentement_requis: boolean; tronquer_ip: boolean; signal_depart: boolean;
 }
 
 export interface Contexte { adresse: string | null; agent: string | null; pays: string | null; maintenant: Date }
@@ -51,7 +51,8 @@ export function preparer(c: Charge, site: ConfigSite, ctx: Contexte):
   const q = page.searchParams;
   const source = q.get("utm_source") ? "utm_source" : q.get("source") ? "source" : q.get("ref") ? "ref" : null;
   const aCampagne = source !== null || CAMPAGNE.slice(1).some((k) => q.get(k));
-  if (site.mode === "essentiel" && (aCampagne || c.p !== undefined || c.t === 3 || [...q.keys()].length > 0)) return { ok: false, motif: "incompatible_mode" };
+  if (c.t === 3 && !site.signal_depart) return { ok: false, motif: "incompatible_mode" };
+  if (site.mode === "essentiel" && (aCampagne || c.p !== undefined || [...q.keys()].length > 0)) return { ok: false, motif: "incompatible_mode" };
   if (site.mode === "avance" && site.consentement_requis && c.c !== 1) return { ok: false, motif: "sans_consentement" };
 
   const props = expurgerProprietes(c.p);

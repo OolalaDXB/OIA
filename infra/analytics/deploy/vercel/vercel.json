@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["fra1"],
+  "rewrites": [
+    { "source": "/e", "destination": "/api/collecte" },
+    { "source": "/diag", "destination": "/api/collecte" }
+  ],
+  "headers": [
+    { "source": "/oia.js", "headers": [{ "key": "cache-control", "value": "public, max-age=86400" }, { "key": "access-control-allow-origin", "value": "*" }] }
+  ]
+}

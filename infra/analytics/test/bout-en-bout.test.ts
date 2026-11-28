@@ -23,6 +23,7 @@ const SITES: Record<string, [string, string]> = {
   "exemple-a2.test": ["clea2aaaaaaaaaaaaaaa", ""],
   "exemple-a.test": ["cleaaaaaaaaaaaaaaaaa", 'data-mode="avance" data-consentement="non"'],
   "exemple-b.test": ["clebbbbbbbbbbbbbbbbb", 'data-mode="avance"'],
+  "depart.exemple-a2.test": ["clea2aaaaaaaaaaaaaaa", 'data-depart="oui"'],
 };
 
 describe.skipIf(!postgresDisponible || !chromium)("bout en bout, dans un navigateur", () => {
@@ -40,7 +41,7 @@ describe.skipIf(!postgresDisponible || !chromium)("bout en bout, dans un navigat
     depot = creerDepotPg(connexionCollecteur(b));
     const fragile: Depot = { ...depot, ingerer: async (l) => { if (panne > 0) { panne--; throw new Error("base indisponible"); } return depot.ingerer(l); } };
     // Le HTML dépend de l'hôte : chaque site fictif a sa clé et ses attributs de script.
-    srv = await demarrerServeur(fragile, (hote) => SITES[hote] ? gabarit(SITES[hote]![0], SITES[hote]![1]) : null);
+    srv = await demarrerServeur(fragile, (hote) => SITES[hote] ? gabarit(SITES[hote]![0], SITES[hote]![1]) : null, { dureeCacheMs: 0 });
     nav = await chromium!.launch({ args: ["--disable-blink-features=AutomationControlled", "--host-resolver-rules=MAP *.test 127.0.0.1"] });
   });
   afterAll(async () => { await nav?.close(); await srv?.fermer(); await depot?.fermer(); b?.arreter(); });
@@ -162,6 +163,24 @@ describe.skipIf(!postgresDisponible || !chromium)("bout en bout, dans un navigat
     await page.evaluate(() => { history.pushState({}, "", "/retour"); });
     await attendre(2);
     expect(posts()).toHaveLength(2);
+    await ctx.close();
+  });
+
+  it("signal de départ : un seul envoi quand la page est quittée, si le site l'a activé", async () => {
+    debut();
+    sql("update analytics.sites set signal_depart = true where site_id = 'site-a2'");
+    const ctx = await contexte();
+    const page = await ouvrir(ctx, "depart.exemple-a2.test", "/article");
+    await attendre(1);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      document.dispatchEvent(new Event("visibilitychange"));                 // deux fois : un seul signal attendu
+    });
+    await attendre(2); await calme();
+    expect(posts().map((p) => JSON.parse(p.corps).t)).toEqual([1, 3]);
+    expect(sql("select string_agg(type::text, ',' order by recu_le) from analytics.evenement where chemin = '/article'")).toBe("1,3");
+    sql("update analytics.sites set signal_depart = false where site_id = 'site-a2'");
     await ctx.close();
   });
 

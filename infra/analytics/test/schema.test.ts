@@ -20,7 +20,7 @@ describe.skipIf(!postgresDisponible)("schéma, droits et isolation", () => {
     expect(erreur(b, "update analytics.sites set tronquer_ip = false where site_id = 'site-a2'")).toMatch(/check/);
   });
 
-  const tables = ["parametre", "sites", "sel", "evenement", "session", "daily", "a_calculer", "rejet", "passage", "alerte", "ai_referrers", "contrat_fonction"];
+  const tables = ["objectif", "parametre", "sites", "sel", "evenement", "session", "daily", "a_calculer", "rejet", "passage", "alerte", "ai_referrers", "contrat_fonction"];
   const lisibles: Record<string, string[]> = { authenticated: ["sites", "alerte"], anon: [], ana_collecteur: [] };
 
   for (const [role, ok] of Object.entries(lisibles)) {
@@ -102,8 +102,9 @@ describe.skipIf(!postgresDisponible)("schéma, droits et isolation", () => {
   it("droits effectifs conformes à la liste attendue", () => {
     const attendu = [
       "ana_collecteur:fonction:analytics.compter_rejet", "ana_collecteur:fonction:analytics.config_site", "ana_collecteur:fonction:analytics.ingerer", "ana_collecteur:fonction:analytics.sel_du_jour",
-      "authenticated:fonction:analytics.est_membre", "authenticated:fonction:public.ana_alertes_v1", "authenticated:fonction:public.ana_filtrer_v1", "authenticated:fonction:public.ana_qualite_v1", "authenticated:fonction:public.ana_serie_v1",
-      "authenticated:fonction:public.ana_synthese_v1", "authenticated:fonction:public.ana_trafic_ia_v1", "authenticated:fonction:public.ana_ventilation_v1",
+      "authenticated:fonction:analytics.est_membre", "authenticated:fonction:public.ana_alertes_v1", "authenticated:fonction:public.ana_classer_referent_v1", "authenticated:fonction:public.ana_definir_objectif_v1", "authenticated:fonction:public.ana_filtrer_v1",
+      "authenticated:fonction:public.ana_objectifs_v1", "authenticated:fonction:public.ana_qualite_v1", "authenticated:fonction:public.ana_retirer_objectif_v1", "authenticated:fonction:public.ana_serie_v1",
+      "authenticated:fonction:public.ana_synthese_v1", "authenticated:fonction:public.ana_temps_reel_v1", "authenticated:fonction:public.ana_trafic_ia_v1", "authenticated:fonction:public.ana_ventilation_v1",
       "authenticated:table:analytics.alerte:SELECT", "authenticated:table:analytics.sites:SELECT", "authenticated:table:public.ana_sites_v1:SELECT",
     ].sort();
     const reel = b.sql(`

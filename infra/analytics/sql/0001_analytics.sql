@@ -180,6 +180,23 @@ create table analytics.alerte (
 );
 create unique index alerte_ouverte on analytics.alerte (type, coalesce(site_id, '')) where fermee_le is null;
 
+-- Objectifs (conversions) : mode avancé seulement. Un objectif est atteint par une visite qui déclenche
+-- un événement nommé, ou qui voit une page donnée.
+create table analytics.objectif (
+  id        bigint generated always as identity primary key,
+  site_id   text not null,
+  client_id text not null,
+  nom       text not null check (char_length(nom) between 2 and 80),
+  type      text not null check (type in ('evenement', 'page')),
+  cible     text not null check (char_length(cible) between 1 and 500),
+  actif     boolean not null default true,
+  cree_par  text not null,
+  cree_le   timestamptz not null default now(),
+  foreign key (site_id, client_id) references analytics.sites (site_id, client_id),
+  check (type <> 'page' or cible like '/%')
+);
+create unique index objectif_unique on analytics.objectif (site_id, type, cible) where actif;
+
 create table analytics.ai_referrers (
   id          bigint generated always as identity primary key,
   type_motif  text not null check (type_motif in ('domaine', 'libelle')),
@@ -217,7 +234,9 @@ insert into analytics.contrat_fonction values
   ('ana_trafic_ia_v1', true, 'Visites par moteur IA et par preuve'),
   ('ana_filtrer_v1', false, 'Filtres croisés'),
   ('ana_qualite_v1', false, 'Rejets et suivi de la collecte'),
-  ('ana_alertes_v1', false, 'Alertes ouvertes');
+  ('ana_alertes_v1', false, 'Alertes ouvertes'),
+  ('ana_objectifs_v1', false, 'Objectifs et conversions (finalité marketing)'),
+  ('ana_temps_reel_v1', false, 'Activité des cinq dernières minutes');
 
 -- ------------------------------------------------------------------
 -- 3. Partitions des événements
@@ -292,9 +311,9 @@ $$;
 
 -- Configuration lue par le collecteur (gardée en mémoire 60 secondes). Aucun secret.
 create function analytics.config_site(p_cle text)
-returns table (site_id text, domaines text[], fuseau text, actif boolean, mode text, consentement_requis boolean, tronquer_ip boolean)
+returns table (site_id text, domaines text[], fuseau text, actif boolean, mode text, consentement_requis boolean, tronquer_ip boolean, signal_depart boolean)
 language sql stable security definer set search_path = '' as $$
-  select s.site_id, s.domaines, s.fuseau, s.actif, s.mode, s.consentement_requis, s.tronquer_ip
+  select s.site_id, s.domaines, s.fuseau, s.actif, s.mode, s.consentement_requis, s.tronquer_ip, s.signal_depart
   from analytics.sites s where s.cle_publique = p_cle
 $$;
 
@@ -347,7 +366,7 @@ begin
   if s.mode = 'avance' and s.consentement_requis and coalesce((p ->> 'consentement')::boolean, false) is not true then
     perform analytics.compter_rejet(s.site_id, 'sans_consentement'); return 'rejet:sans_consentement';
   end if;
-  if s.mode = 'essentiel' and v_type = 3 and not s.signal_depart then
+  if v_type = 3 and not s.signal_depart then      -- signal de départ : seulement si le site l'a activé
     perform analytics.compter_rejet(s.site_id, 'incompatible_mode'); return 'rejet:incompatible_mode';
   end if;
 
@@ -851,6 +870,105 @@ language sql stable security definer set search_path = '' as $$
   order by a.ouverte_le
 $$;
 
+-- Activité des cinq dernières minutes : des nombres, jamais des lignes. Lit les événements bruts.
+create function public.ana_temps_reel_v1(p_site text, p_usage text default 'cockpit')
+returns table (visiteurs_actifs bigint, pages_vues bigint, depuis timestamptz)
+language plpgsql stable security definer set search_path = '' as $$
+declare v_mode text := analytics.autoriser(p_site, 'ana_temps_reel_v1', p_usage); v_depuis timestamptz := now() - interval '5 minutes';
+begin
+  return query
+  select analytics.presenter(count(distinct e.visiteur), v_mode, false), analytics.presenter(count(*) filter (where e.type = 1), v_mode, false), v_depuis
+  from analytics.evenement e where e.site_id = p_site and e.recu_le >= v_depuis;
+end $$;
+
+-- Rôle de l'appelant chez le client d'un site (null s'il n'en est pas membre).
+create function analytics.role_sur_site(p_site text) returns text
+language sql stable security definer set search_path = '' as $$
+  select m.role from analytics.sites s join vis.client_member m on m.client_id = s.client_id and m.user_id = auth.uid()::text
+  where s.site_id = p_site
+$$;
+
+-- Objectifs : définis par un propriétaire ou un approbateur du client, pour un site en mode avancé.
+create function public.ana_definir_objectif_v1(p_site text, p_nom text, p_type text, p_cible text) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare s analytics.sites%rowtype; v_id bigint;
+begin
+  if coalesce(analytics.role_sur_site(p_site), '') not in ('owner', 'approver') then
+    raise exception 'site introuvable ou accès non accordé' using errcode = '42501';
+  end if;
+  select * into s from analytics.sites where site_id = p_site;
+  if s.mode <> 'avance' then raise exception 'les objectifs demandent le mode avancé' using errcode = '22023'; end if;
+  if p_type not in ('evenement', 'page') then raise exception 'type d''objectif inconnu' using errcode = '22023'; end if;
+  insert into analytics.objectif (site_id, client_id, nom, type, cible, cree_par)
+  values (p_site, s.client_id, btrim(p_nom), p_type, btrim(p_cible), auth.uid()::text) returning id into v_id;
+  return v_id;
+end $$;
+
+create function public.ana_retirer_objectif_v1(p_objectif bigint) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_site text;
+begin
+  select site_id into v_site from analytics.objectif where id = p_objectif;
+  if v_site is null or coalesce(analytics.role_sur_site(v_site), '') not in ('owner', 'approver') then
+    raise exception 'objectif introuvable ou accès non accordé' using errcode = '42501';
+  end if;
+  update analytics.objectif set actif = false where id = p_objectif;
+end $$;
+
+-- Conversions : visites ayant atteint l'objectif, rapportées aux visites de la période. Résultat
+-- filtré, donc arrondi au seuil ; sous le seuil, la conversion n'est pas rendue.
+create function public.ana_objectifs_v1(p_site text, p_du date, p_au date, p_usage text default 'cockpit')
+returns table (objectif_id bigint, nom text, type text, cible text, conversions bigint, visites bigint, taux numeric)
+language plpgsql stable security definer set search_path = '' as $$
+declare v_mode text := analytics.autoriser(p_site, 'ana_objectifs_v1', p_usage); v_seuil numeric := analytics.seuil(v_mode); v_total numeric;
+begin
+  select sum(d.visites) into v_total from analytics.daily d join analytics.jour_retenu r using (site_id, jour, provenance)
+   where d.site_id = p_site and d.dimension = 'total' and d.jour between p_du and p_au;
+  return query
+  select o.id, o.nom, o.type, o.cible,
+         case when c.n >= v_seuil then analytics.presenter(c.n, v_mode, true) end,
+         analytics.presenter(v_total, v_mode, false),
+         case when c.n >= v_seuil and v_total > 0 then round(analytics.presenter(c.n, v_mode, true)::numeric / v_total, 4) end
+  from analytics.objectif o
+  cross join lateral (
+    select coalesce(sum(d.visites), 0) as n
+    from analytics.daily d join analytics.jour_retenu r using (site_id, jour, provenance)
+    where d.site_id = p_site and d.jour between p_du and p_au
+      and d.dimension = case o.type when 'evenement' then 'evenement' else 'page' end and d.cle = o.cible) c
+  where o.site_id = p_site and o.actif
+  order by o.nom;
+end $$;
+
+-- Changer une règle de classement IA depuis le cockpit : réservé aux propriétaires d'un client interne.
+create function public.ana_classer_referent_v1(p_type text, p_motif text, p_moteur text, p_justification text) returns int
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from vis.client_member m join vis.client c on c.id = m.client_id
+                  where m.user_id = auth.uid()::text and m.role = 'owner' and c.ownership = 'internal') then
+    raise exception 'réservé aux propriétaires d''un client interne' using errcode = '42501';
+  end if;
+  if p_type not in ('domaine', 'libelle') or char_length(coalesce(p_motif, '')) < 2 or char_length(coalesce(p_justification, '')) < 5 then
+    raise exception 'règle incomplète' using errcode = '22023';
+  end if;
+  return analytics.classer_referent(p_type, p_motif, p_moteur, p_justification, auth.uid()::text);
+end $$;
+
+-- Écart entre Plausible et OIA Analytics, jour par jour, sur les jours que les deux couvrent. Valeurs
+-- exactes : outil de validation du pilote, réservé au service, hors du contrat rendu aux clients.
+create function analytics.ecart(p_site text, p_du date, p_au date)
+returns table (jour date, plausible_visiteurs int, oia_visiteurs int, plausible_visites int, oia_visites int,
+               plausible_pages_vues int, oia_pages_vues int, ecart_visiteurs_pct numeric, ecart_visites_pct numeric, ecart_pages_vues_pct numeric)
+language sql stable set search_path = '' as $$
+  select p.jour, p.visiteurs, o.visiteurs, p.visites, o.visites, p.pages_vues, o.pages_vues,
+         round(100.0 * (o.visiteurs - p.visiteurs) / nullif(p.visiteurs, 0), 1),
+         round(100.0 * (o.visites - p.visites) / nullif(p.visites, 0), 1),
+         round(100.0 * (o.pages_vues - p.pages_vues) / nullif(p.pages_vues, 0), 1)
+  from analytics.daily p
+  join analytics.daily o on o.site_id = p.site_id and o.jour = p.jour and o.dimension = 'total' and o.provenance = 'oia_analytics'
+  where p.site_id = p_site and p.dimension = 'total' and p.provenance = 'plausible_csv' and p.jour between p_du and p_au
+  order by p.jour
+$$;
+
 -- Sites du client : lecture par la RLS de l'appelant.
 create view public.ana_sites_v1 with (security_invoker = true) as
 select s.site_id, s.client_id, s.domaines, s.fuseau, s.actif, s.mode, s.consentement_requis, s.signal_depart,
@@ -875,6 +993,7 @@ alter table analytics.passage enable row level security;
 alter table analytics.alerte enable row level security;
 alter table analytics.ai_referrers enable row level security;
 alter table analytics.contrat_fonction enable row level security;
+alter table analytics.objectif enable row level security;
 
 -- Appartenance de l'appelant à un client. En fonction, pour ne dépendre d'aucun droit de lecture
 -- accordé ailleurs sur vis.client_member.
@@ -904,7 +1023,16 @@ grant execute on function public.ana_synthese_v1(text, date, date, text), public
   public.ana_trafic_ia_v1(text, date, date, text), public.ana_qualite_v1(text, date, date), public.ana_alertes_v1()
   to authenticated;
 
--- Collecteur : trois fonctions, rien d'autre. Aucune table.
+revoke all on function public.ana_temps_reel_v1(text, text), public.ana_objectifs_v1(text, date, date, text),
+  public.ana_definir_objectif_v1(text, text, text, text), public.ana_retirer_objectif_v1(bigint),
+  public.ana_classer_referent_v1(text, text, text, text) from public, anon, authenticated, service_role, ana_collecteur;
+grant execute on function public.ana_temps_reel_v1(text, text), public.ana_objectifs_v1(text, date, date, text),
+  public.ana_definir_objectif_v1(text, text, text, text), public.ana_retirer_objectif_v1(bigint),
+  public.ana_classer_referent_v1(text, text, text, text) to authenticated;
+grant execute on function analytics.ecart(text, date, date) to service_role;
+grant select on analytics.objectif to service_role;
+
+-- Collecteur : quatre fonctions, rien d'autre. Aucune table.
 grant execute on function analytics.config_site(text), analytics.sel_du_jour(date), analytics.ingerer(jsonb),
   analytics.compter_rejet(text, text) to ana_collecteur;
 
@@ -925,7 +1053,9 @@ commit;
 -- Retour arrière :
 --   begin;
 --   drop view if exists public.ana_sites_v1;
---   drop function if exists public.ana_synthese_v1(text, date, date, text), public.ana_serie_v1(text, date, date, text),
+--   drop function if exists public.ana_temps_reel_v1(text, text), public.ana_objectifs_v1(text, date, date, text),
+--     public.ana_definir_objectif_v1(text, text, text, text), public.ana_retirer_objectif_v1(bigint),
+--     public.ana_classer_referent_v1(text, text, text, text), public.ana_synthese_v1(text, date, date, text), public.ana_serie_v1(text, date, date, text),
 --     public.ana_ventilation_v1(text, date, date, text, int, text), public.ana_filtrer_v1(text, date, date, jsonb, text),
 --     public.ana_trafic_ia_v1(text, date, date, text), public.ana_qualite_v1(text, date, date), public.ana_alertes_v1();
 --   drop schema analytics cascade;   -- supprime les données : exporter d'abord

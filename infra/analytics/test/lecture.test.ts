@@ -82,7 +82,7 @@ describe.skipIf(!postgresDisponible)("lecture : agrégats, arrondis et faibles e
     expect(b.sql(`select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and p.proname like 'ana\\_%' and pg_get_function_result(p.oid) ~* 'visiteur bytea|session_id|setof analytics\\.(session|evenement)'`)).toBe("0");
     expect(b.sql(`select count(*) from information_schema.columns where table_schema = 'public' and table_name like 'ana\\_%' and column_name in ('visiteur', 'session_id')`)).toBe("0");
-    expect(b.sql("select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'ana\\_%'")).toBe("7");
+    expect(b.sql("select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'ana\\_%'")).toBe("12");
   });
 
   it("filtre inconnu ou mal formé : refusé ; pas d'injection par la valeur", () => {

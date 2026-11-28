@@ -134,7 +134,7 @@ describe("identité du visiteur", () => {
 describe("préparation d'un événement selon le mode du site", () => {
   const ua = NAVIGATEURS[0]![0];
   const ctx = { adresse: "203.0.113.7", agent: ua, pays: "fr", maintenant: new Date("2026-11-10T10:00:00Z") };
-  const base = { site_id: "site-a", domaines: ["exemple-a.test"], fuseau: "Europe/Paris", actif: true };
+  const base = { site_id: "site-a", domaines: ["exemple-a.test"], fuseau: "Europe/Paris", actif: true, signal_depart: false };
   const essentiel: ConfigSite = { ...base, mode: "essentiel", consentement_requis: true, tronquer_ip: true };
   const avance: ConfigSite = { ...base, mode: "avance", consentement_requis: true, tronquer_ip: false };
   const c = (o: Partial<Charge> = {}): Charge => ({ k: "cleaaaaaaaaaaaaaaaaa", i: "3f2b8c1e-7a4d-4e9b-9c1a-2b3c4d5e6f70", t: 1, u: "https://exemple-a.test/produits/42", ...o });
