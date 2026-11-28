@@ -12,6 +12,7 @@ Moteur propriétaire de mesure d'audience d'OIA : script du navigateur, collecte
 | `src/script/oia.js` | Script du navigateur (1,3 Ko compressé) |
 | `src/import/plausible.ts` | Importateur de l'export CSV de Plausible |
 | `test/` | Tests sur Postgres jetable et dans un navigateur |
+| `deploy/vercel/` | Branchement du collecteur à Vercel, préparé, non déployé |
 | `docs/installation.md` | Ce qu'un projet doit ajouter à son code pour être mesuré |
 | `reports/` | Rapports d'exécution |
 

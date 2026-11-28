@@ -119,6 +119,16 @@ window.oia("evenement", "achat", { plan: "pro", quantite: 2 });
 
 En mode `essentiel`, seul le nom de l'événement est accepté.
 
+### Durée de la dernière page (option)
+
+Par défaut, le temps passé sur la dernière page d'une visite n'est pas mesuré. Pour le mesurer, activer l'option sur le site (`signal_depart`) et ajouter l'attribut :
+
+```html
+<script defer src="https://COLLECTE/oia.js" data-site="CLE_DU_SITE" data-depart="oui"></script>
+```
+
+Le script envoie alors un signal quand la page est quittée. Cela double à peu près le nombre de requêtes, donc le coût de collecte. Disponible dans les deux modes.
+
 ## 4. Droit d'opposition du visiteur
 
 Tout site mesuré doit offrir au visiteur un moyen de s'opposer, par exemple un lien dans la politique de confidentialité :

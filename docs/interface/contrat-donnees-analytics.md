@@ -41,6 +41,18 @@ Date : 28 novembre 2026. **Proposé, non appliqué** : la migration `infra/analy
 | `ana_filtrer_v1(site, du, au, filtres, usage)` | `disponible`, `raison`, `visites`, `pages_vues`, `rebonds`, `duree_s` | Non |
 | `ana_qualite_v1(site, du, au)` | Événements refusés : `jour`, `motif`, `nombre` | Non |
 | `ana_alertes_v1()` | Alertes ouvertes des sites de l'appelant : `site_id`, `type`, `detail`, `ouverte_le` | Non |
+| `ana_temps_reel_v1(site, usage)` | Cinq dernières minutes : `visiteurs_actifs`, `pages_vues`, `depuis` | Non |
+| `ana_objectifs_v1(site, du, au, usage)` | Par objectif : `objectif_id`, `nom`, `type`, `cible`, `conversions`, `visites`, `taux` | Non |
+
+Gestes (écriture) :
+
+| Fonction | Qui | Effet |
+| --- | --- | --- |
+| `ana_definir_objectif_v1(site, nom, type, cible)` | Propriétaire ou approbateur du client ; site en mode avancé | Crée un objectif. `type` : `evenement` (nom de l'événement) ou `page` (chemin exact) |
+| `ana_retirer_objectif_v1(objectif)` | Propriétaire ou approbateur du client | Retire l'objectif ; l'historique des agrégats reste |
+| `ana_classer_referent_v1(type, motif, moteur, justification)` | Propriétaire d'un client interne | Change une règle de classement des assistants IA. `moteur` nul : retrait. Chaque changement est une nouvelle version |
+
+Une conversion est une visite ayant atteint l'objectif. Sous le seuil, `conversions` et `taux` sont vides. Les objectifs relèvent d'une finalité marketing : mode avancé seulement.
 
 Vue `ana_sites_v1` : `site_id`, `client_id`, `domaines`, `fuseau`, `actif`, `mode`, `consentement_requis`, `signal_depart`, `cle_publique`, `script_verifie_le`, `dernier_evenement_le`, `bascule_le`, `statut_script` (`en_attente`, `verifie`, `muet`).
 

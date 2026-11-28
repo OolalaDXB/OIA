@@ -16,7 +16,7 @@ function pret() {
   if (!collecter) {
     const url = process.env.OIA_ANALYTICS_DATABASE_URL;
     if (!url) throw new Error("OIA_ANALYTICS_DATABASE_URL absente");
-    if (/service_role|postgres:/.test(new URL(url).username + ":")) throw new Error("le collecteur refuse de démarrer avec un rôle autre que le sien");
+    if (!new URL(url).username.startsWith("ana_collecteur")) throw new Error("le collecteur refuse de démarrer avec un rôle autre que le sien");
     collecter = creerCollecteur(creerDepotPg({ connectionString: url, ssl: { rejectUnauthorized: true } }), optionsVercel);
   }
   return collecter;

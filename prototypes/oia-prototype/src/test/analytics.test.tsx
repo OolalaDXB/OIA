@@ -1,0 +1,159 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { MENTION_ARRONDI, MENTION_PLANCHER, VueAnalytics } from "@/components/oia/analytics";
+import {
+  AnalyticsIndisponible, duree, lireSites, lireSynthese, nombre, NON_MESURABLE, parMoteur, parts, periode, pourcent, rejetsParMotif,
+  type ClientRpc, type JourSerie, type LigneIa, type LigneVentilation, type SiteAnalytics, type Synthese,
+} from "@/lib/donnees/analytics";
+
+type Reponse = { data?: unknown; error?: Error | null; isLoading?: boolean };
+const contexte = vi.hoisted(() => ({ connecte: true, reponses: {} as Record<string, { data?: unknown; error?: Error | null; isLoading?: boolean }>, cles: [] as unknown[][] }));
+vi.mock("@/lib/oia-auth", () => ({ useOiaAuth: () => ({ user: contexte.connecte ? { id: "user-1" } : null, loading: false }) }));
+vi.mock("@tanstack/react-query", () => ({
+  useQuery: ({ queryKey }: { queryKey: unknown[] }) => {
+    contexte.cles.push(queryKey);
+    const r: Reponse = contexte.reponses[String(queryKey[0])] ?? {};
+    return { data: r.data, error: r.error ?? null, isLoading: r.isLoading ?? false, refetch: vi.fn() };
+  },
+}));
+vi.mock("@/lib/supabase", () => ({ supabase: {} }));
+
+const MAINTENANT = new Date("2026-11-28T10:00:00Z");
+const site = (o: Partial<SiteAnalytics> = {}): SiteAnalytics => ({ site_id: "site-a", domaines: ["exemple-a.test"], mode: "avance", statut_script: "verifie", dernier_evenement_le: null, bascule_le: null, cle_publique: "cle", ...o });
+const synthese = (o: Partial<Synthese> = {}): Synthese => ({ visiteurs_quotidiens_cumules: 1200, visites: 1500, pages_vues: 3100, taux_rebond: 0.42, duree_moyenne_s: 95, jours_mesures: 30, provenances: ["oia_analytics"], arrondi: false, ...o });
+const jour = (j: string, visites: number | null, provenance: JourSerie["provenance"] = "oia_analytics"): JourSerie => ({ jour: j, provenance, visiteurs: visites, visites, pages_vues: visites, rebonds: null, duree_s: null });
+const ia = (moteur: string, preuve: LigneIa["preuve"], visites: number): LigneIa => ({ moteur, preuve, visites, version_regles: 2 });
+const vent = (cle: string, visites: number | null): LigneVentilation => ({ cle, visiteurs: visites, visites, pages_vues: visites, occurrences: null });
+function poser(r: Record<string, Reponse>) { contexte.reponses = { "analytics-sites": { data: [site()] }, "analytics-synthese": { data: synthese() }, "analytics-serie": { data: [] }, "analytics-ia": { data: [] }, "analytics-qualite": { data: [] }, "analytics-ventilations": { data: {} }, ...r }; }
+afterEach(() => { cleanup(); contexte.connecte = true; contexte.reponses = {}; contexte.cles = []; });
+
+describe("analytics : calculs de présentation", () => {
+  it("la période couvre les n derniers jours complets, hier compris", () => {
+    expect(periode(7, MAINTENANT)).toEqual({ du: "2026-11-21", au: "2026-11-27" });
+    expect(periode(30, new Date("2026-03-01T00:30:00Z"))).toEqual({ du: "2026-01-30", au: "2026-02-28" });
+  });
+  it("une valeur absente est « Non mesurable », jamais zéro", () => {
+    expect([nombre(null), pourcent(null), duree(null), nombre(undefined)]).toEqual([NON_MESURABLE, NON_MESURABLE, NON_MESURABLE, NON_MESURABLE]);
+    expect(nombre(0)).toBe("0");
+    expect(pourcent(0.4265)).toBe("42,7 %");
+    expect([duree(95), duree(40), duree(600)]).toEqual(["1 min 35 s", "40 s", "10 min 00 s"]);
+  });
+  it("les parts d'une ventilation ignorent les valeurs absentes", () => {
+    const p = parts([vent("google.com", 60), vent("(aucun)", 40), vent("x.test", null)], "visites");
+    expect(p.map((x) => [x.libelle, x.part])).toEqual([["google.com", 0.6], ["Accès direct ou référent absent", 0.4], ["x.test", null]]);
+    expect(parts([], "visites")).toEqual([]);
+  });
+  it("le trafic IA est regroupé par moteur sans jamais additionner les preuves", () => {
+    const m = parMoteur([ia("chatgpt", "campagne_declaree", 60), ia("copilot", "referent_observe", 25), ia("chatgpt", "referent_observe", 215)]);
+    expect(m.map((x) => [x.nom, x.mesureParVisibility, x.preuves.map((p) => `${p.preuve}=${p.visites}`)])).toEqual([
+      ["ChatGPT", true, ["referent_observe=215", "campagne_declaree=60"]], ["Copilot", false, ["referent_observe=25"]],
+    ]);
+    expect(JSON.stringify(m)).not.toContain("275");
+  });
+  it("les rejets sont cumulés par motif, en clair", () => {
+    expect(rejetsParMotif([{ jour: "2026-11-20", motif: "robot", nombre: 10 }, { jour: "2026-11-21", motif: "robot", nombre: 5 }, { jour: "2026-11-21", motif: "inconnu_x", nombre: 1 }]))
+      .toEqual([{ motif: "robot", libelle: "Robots et navigateurs automatisés", nombre: 15 }, { motif: "inconnu_x", libelle: "inconnu_x", nombre: 1 }]);
+  });
+});
+
+describe("analytics : lecture du contrat", () => {
+  const client = (rpc: ClientRpc["rpc"], from?: ClientRpc["from"]): ClientRpc => ({ rpc, from: from ?? (() => ({ select: async () => ({ data: [], error: null }) })) });
+  it("appelle la fonction de contrat avec le site et la période, sans clé de service", async () => {
+    const rpc = vi.fn(async () => ({ data: [synthese()], error: null }));
+    expect(await lireSynthese("site-a", { du: "2026-11-01", au: "2026-11-27" }, client(rpc))).toMatchObject({ visites: 1500 });
+    expect(rpc).toHaveBeenCalledWith("ana_synthese_v1", { p_site: "site-a", p_du: "2026-11-01", p_au: "2026-11-27" });
+  });
+  it("contrat absent de la base : erreur dédiée, jamais de repli sur des chiffres fictifs", async () => {
+    const absent = client(async () => ({ data: null, error: { message: "Could not find the function public.ana_synthese_v1", code: "PGRST202" } }));
+    await expect(lireSynthese("site-a", { du: "2026-11-01", au: "2026-11-27" }, absent)).rejects.toBeInstanceOf(AnalyticsIndisponible);
+    const vue = client(vi.fn(), () => ({ select: async () => ({ data: null, error: { message: 'relation "public.ana_sites_v1" does not exist', code: "42P01" } }) }));
+    await expect(lireSites(vue)).rejects.toBeInstanceOf(AnalyticsIndisponible);
+  });
+  it("une autre erreur reste une erreur ordinaire", async () => {
+    const refus = client(async () => ({ data: null, error: { message: "site introuvable ou accès non accordé", code: "42501" } }));
+    await expect(lireSynthese("site-b", { du: "2026-11-01", au: "2026-11-27" }, refus)).rejects.toThrow("site introuvable ou accès non accordé");
+    await expect(lireSynthese("site-b", { du: "2026-11-01", au: "2026-11-27" }, refus)).rejects.not.toBeInstanceOf(AnalyticsIndisponible);
+  });
+});
+
+describe("analytics : écran", () => {
+  it("compte connecté : chiffres réels du contrat, aucune donnée de démonstration", () => {
+    poser({ "analytics-serie": { data: [jour("2026-11-26", 40), jour("2026-11-27", 60)] } });
+    render(<VueAnalytics maintenant={MAINTENANT} />);
+    expect(screen.getByText("1 500")).toBeInTheDocument();
+    expect(screen.getByText("42 %")).toBeInTheDocument();
+    expect(screen.getByText("1 min 35 s")).toBeInTheDocument();
+    expect(screen.queryByText(/studio-ardoise/)).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Site" })).toHaveValue("site-a");
+  });
+  it("chaque lecture est liée au compte, au site et à la période", () => {
+    poser({});
+    render(<VueAnalytics maintenant={MAINTENANT} />);
+    expect(contexte.cles.find((k) => k[0] === "analytics-synthese")).toEqual(["analytics-synthese", "user-1", "site-a", "2026-10-29", "2026-11-27"]);
+    fireEvent.click(screen.getByRole("button", { name: "7 jours" }));
+    expect(contexte.cles.filter((k) => k[0] === "analytics-synthese").pop()).toEqual(["analytics-synthese", "user-1", "site-a", "2026-11-21", "2026-11-27"]);
+    expect(screen.getByRole("button", { name: "7 jours" })).toHaveAttribute("aria-pressed", "true");
+  });
+  it("mesure absente : « Non mesurable », jamais 0", () => {
+    poser({ "analytics-synthese": { data: synthese({ taux_rebond: null, duree_moyenne_s: null, provenances: ["plausible_csv"] }) } });
+    render(<VueAnalytics maintenant={MAINTENANT} />);
+    expect(screen.getAllByText(NON_MESURABLE)).toHaveLength(2);
+  });
+  it("mode essentiel : la mention d'arrondi est affichée", () => {
+    poser({ "analytics-sites": { data: [site({ mode: "essentiel" })] }, "analytics-synthese": { data: synthese({ arrondi: true }) } });
+    const { container } = render(<VueAnalytics maintenant={MAINTENANT} />);
+    expect(container.querySelector('[data-mention="arrondi"]')).toHaveTextContent(MENTION_ARRONDI);
+  });
+  it("trafic IA : preuves séparées, mention « plancher » toujours présente, aucune causalité ni score", () => {
+    poser({ "analytics-ia": { data: [ia("chatgpt", "referent_observe", 215), ia("chatgpt", "campagne_declaree", 60), ia("copilot", "referent_observe", 25)] } });
+    const { container } = render(<VueAnalytics maintenant={MAINTENANT} />);
+    expect(container.querySelectorAll('tr[data-moteur="chatgpt"]')).toHaveLength(2);
+    expect(container.querySelector('tr[data-preuve="campagne_declaree"]')).toHaveTextContent("Une déclaration, pas une observation");
+    expect(container.querySelector('tr[data-moteur="copilot"]')).toHaveTextContent("Non mesuré par Visibility");
+    expect(container.querySelector('[data-mention="plancher"]')).toHaveTextContent(MENTION_PLANCHER);
+    expect(container.textContent).not.toMatch(/275|grâce à|a généré|a causé|score/i);
+  });
+  it("la mention « plancher » reste affichée même sans visite IA", () => {
+    poser({});
+    const { container } = render(<VueAnalytics maintenant={MAINTENANT} />);
+    expect(screen.getByText(/Aucune visite attribuable à un assistant/)).toBeInTheDocument();
+    expect(container.querySelector('[data-mention="plancher"]')).not.toBeNull();
+  });
+  it("l'historique importé de Plausible est tracé à part, avec sa légende", () => {
+    poser({ "analytics-serie": { data: [jour("2026-11-24", 30, "plausible_csv"), jour("2026-11-25", 35, "plausible_csv"), jour("2026-11-26", 40), jour("2026-11-27", 60)] } });
+    const { container } = render(<VueAnalytics maintenant={MAINTENANT} />);
+    expect([...container.querySelectorAll("path[data-provenance]")].map((p) => p.getAttribute("data-provenance"))).toEqual(["plausible_csv", "oia_analytics"]);
+    expect(screen.getByText(/historique importé de Plausible/)).toBeInTheDocument();
+  });
+  it("ventilations et qualité de collecte : libellés en clair", () => {
+    poser({ "analytics-ventilations": { data: { referent: [vent("(aucun)", 40), vent("google.com", 60)], page: [], page_entree: [], pays: [], appareil: [] } }, "analytics-qualite": { data: [{ jour: "2026-11-27", motif: "robot", nombre: 412 }] } });
+    const { container } = render(<VueAnalytics maintenant={MAINTENANT} />);
+    expect(container.textContent).toContain("Accès direct ou référent absent");
+    expect(container.textContent).toContain("google.com");
+    expect(screen.getByText("Robots et navigateurs automatisés")).toBeInTheDocument();
+    expect(screen.getByText("412")).toBeInTheDocument();
+  });
+  it("moteur pas encore installé sur la base : message clair, aucun chiffre", () => {
+    poser({ "analytics-sites": { error: new AnalyticsIndisponible("x") } });
+    const { container } = render(<VueAnalytics maintenant={MAINTENANT} />);
+    expect(screen.getByText("OIA Analytics n'est pas encore en service")).toBeInTheDocument();
+    expect(container.querySelector(".num")).toBeNull();
+  });
+  it("autre erreur : message et bouton pour réessayer", () => {
+    poser({ "analytics-synthese": { error: new Error("site introuvable ou accès non accordé") } });
+    render(<VueAnalytics maintenant={MAINTENANT} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("site introuvable ou accès non accordé");
+    expect(screen.getByRole("button", { name: "Réessayer" })).toBeInTheDocument();
+  });
+  it("aucun site déclaré : état vide, sans chiffre", () => {
+    poser({ "analytics-sites": { data: [] } });
+    render(<VueAnalytics maintenant={MAINTENANT} />);
+    expect(screen.getByText("Aucun site mesuré")).toBeInTheDocument();
+  });
+  it("sans connexion : démonstration, sur un site fictif", () => {
+    contexte.connecte = false;
+    render(<VueAnalytics maintenant={MAINTENANT} />);
+    expect(screen.getByRole("combobox", { name: "Site" })).toHaveValue("studio-ardoise");
+    expect(screen.getByText("ChatGPT")).toBeInTheDocument();
+  });
+});
