@@ -6,9 +6,11 @@ import { supabase } from "@/lib/supabase";
  * ligne de visite, aucune clé de service. Sans connexion : démonstration, marquée fictive.
  */
 export type Provenance = "oia_analytics" | "plausible_csv";
-export type SiteAnalytics = { site_id: string; domaines: string[]; mode: "essentiel" | "avance"; statut_script: "en_attente" | "verifie" | "muet"; dernier_evenement_le: string | null; bascule_le: string | null; cle_publique: string };
-export type Synthese = { visiteurs_quotidiens_cumules: number | null; visites: number | null; pages_vues: number | null; taux_rebond: number | null; duree_moyenne_s: number | null; jours_mesures: number; provenances: Provenance[] | null; arrondi: boolean };
-export type JourSerie = { jour: string; provenance: Provenance; visiteurs: number | null; visites: number | null; pages_vues: number | null; rebonds: number | null; duree_s: number | null };
+export type SiteAnalytics = { site_id: string; domaines: string[]; mode: "essentiel" | "avance"; statut_script: "en_attente" | "verifie" | "muet"; dernier_evenement_le: string | null; bascule_le: string | null; cle_publique: string; fuseau?: string; actif?: boolean; consentement_requis?: boolean; signal_depart?: boolean; script_verifie_le?: string | null; quota_atteint?: boolean | null };
+/** État d'une valeur rendue : ne jamais confondre absence de trafic, effectif masqué, arrondi et mesure absente. */
+export type Etat = "non_mesure" | "aucune" | "insuffisant" | "arrondi" | "exact";
+export type Synthese = { visiteurs_quotidiens_cumules: number | null; visites: number | null; pages_vues: number | null; taux_rebond: number | null; duree_moyenne_s: number | null; jours_mesures: number; provenances: Provenance[] | null; arrondi: boolean; etat?: Etat };
+export type JourSerie = { jour: string; provenance: Provenance; visiteurs: number | null; visites: number | null; pages_vues: number | null; rebonds: number | null; duree_s: number | null; etat?: Etat };
 export type LigneVentilation = { cle: string; visiteurs: number | null; visites: number | null; pages_vues: number | null; occurrences: number | null };
 export type Preuve = "referent_observe" | "campagne_declaree" | "source_plausible";
 export type LigneIa = { moteur: string; preuve: Preuve; visites: number; version_regles: number };
@@ -31,7 +33,7 @@ async function appeler<T>(nom: string, params: Record<string, unknown>, client: 
 }
 
 export async function lireSites(client: ClientRpc = defaut): Promise<SiteAnalytics[]> {
-  const { data, error } = await client.from("ana_sites_v1").select("site_id, domaines, mode, statut_script, dernier_evenement_le, bascule_le, cle_publique");
+  const { data, error } = await client.from("ana_sites_v1").select("site_id, domaines, mode, statut_script, dernier_evenement_le, bascule_le, cle_publique, fuseau, actif, consentement_requis, signal_depart, script_verifie_le, quota_atteint");
   if (error) lever(error);
   return ((data as SiteAnalytics[] | null) ?? []).sort((a, b) => a.site_id.localeCompare(b.site_id));
 }
@@ -136,3 +138,91 @@ export const traficIaDemo: LigneIa[] = [
   { moteur: "copilot", preuve: "referent_observe", visites: 25, version_regles: 1 },
 ];
 export const qualiteDemo: LigneRejet[] = [{ jour: "2026-11-20", motif: "robot", nombre: 412 }, { jour: "2026-11-21", motif: "robot", nombre: 380 }, { jour: "2026-11-21", motif: "domaine_non_declare", nombre: 6 }];
+
+// ---------------------------------------------------------------- restitution, comparaison, export
+export const INSUFFISANT = "—";
+/** Zéro constaté : « 0 ». Effectif masqué : « — ». Valeur arrondie : « ≈ 120 ». Mesure absente : « Non mesurable ». */
+export function afficher(valeur: number | null | undefined, etat: Etat | undefined): string {
+  if (etat === "insuffisant") return INSUFFISANT;
+  if (valeur === null || valeur === undefined || etat === "non_mesure") return NON_MESURABLE;
+  return etat === "arrondi" ? `≈ ${valeur.toLocaleString("fr-FR")}` : valeur.toLocaleString("fr-FR");
+}
+export const LIBELLE_ETAT: Record<Etat, string> = { non_mesure: "Non mesuré sur cette période", aucune: "Aucune visite constatée", insuffisant: "Effectif insuffisant pour être affiché", arrondi: "Valeur arrondie à la dizaine", exact: "" };
+
+/** La période de même durée qui précède immédiatement. */
+export function periodePrecedente(per: Periode): Periode {
+  const du = new Date(`${per.du}T00:00:00Z`), au = new Date(`${per.au}T00:00:00Z`);
+  const jours = Math.round((au.getTime() - du.getTime()) / 86_400_000) + 1;
+  const fin = new Date(du); fin.setUTCDate(du.getUTCDate() - 1);
+  const debut = new Date(fin); debut.setUTCDate(fin.getUTCDate() - (jours - 1));
+  return { du: iso(debut), au: iso(fin) };
+}
+/** Évolution en pourcentage ; null si l'une des deux valeurs est absente, masquée ou si la base est nulle. */
+export function evolution(avant: number | null | undefined, apres: number | null | undefined): number | null {
+  if (avant === null || avant === undefined || apres === null || apres === undefined || avant === 0) return null;
+  return (apres - avant) / avant;
+}
+export const texteEvolution = (e: number | null) => e === null ? "Évolution non mesurable" : `${e > 0 ? "+" : ""}${(e * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %`;
+
+const champ = (v: unknown) => { const t = v === null || v === undefined ? "" : String(v); return /[",;\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+/** Export CSV de ce qui est affiché : les valeurs déjà arrondies ou masquées, jamais plus. */
+export function versCsv(serie: JourSerie[], ventilations: Partial<Record<Dimension, LigneVentilation[]>>): string {
+  const l: string[] = ["section,cle,visiteurs,visites,pages_vues,etat,provenance"];
+  for (const j of serie) l.push(["jour", j.jour, j.visiteurs, j.visites, j.pages_vues, j.etat ?? "", j.provenance].map(champ).join(","));
+  for (const [dim, lignes] of Object.entries(ventilations)) for (const x of lignes ?? []) l.push([dim, x.cle, x.visiteurs, x.visites, x.pages_vues, "", ""].map(champ).join(","));
+  return `${l.join("\n")}\n`;
+}
+
+// ---------------------------------------------------------------- temps réel, objectifs, filtres, alertes
+export type TempsReel = { visiteurs_actifs: number | null; pages_vues: number | null; depuis: string };
+export type Objectif = { objectif_id: number; nom: string; type: "evenement" | "page"; cible: string; conversions: number | null; visites: number | null; taux: number | null };
+export type ResultatFiltre = { disponible: boolean; raison: string | null; visites: number | null; pages_vues: number | null; rebonds: number | null; duree_s: number | null };
+export type Alerte = { site_id: string; type: string; detail: string; ouverte_le: string };
+export type CleFiltre = "referent_hote" | "pays" | "appareil" | "page_entree";
+export const FILTRES: { cle: CleFiltre; label: string; dimension: Dimension }[] = [
+  { cle: "referent_hote", label: "Référent", dimension: "referent" }, { cle: "pays", label: "Pays", dimension: "pays" },
+  { cle: "appareil", label: "Appareil", dimension: "appareil" }, { cle: "page_entree", label: "Page d'entrée", dimension: "page_entree" },
+];
+export const lireTempsReel = async (site: string, c: ClientRpc = defaut) => (await appeler<TempsReel[]>("ana_temps_reel_v1", { p_site: site }, c))[0] ?? null;
+export const lireObjectifs = (site: string, per: Periode, c: ClientRpc = defaut) => appeler<Objectif[]>("ana_objectifs_v1", p(site, per), c);
+export const lireFiltre = async (site: string, per: Periode, filtres: Partial<Record<CleFiltre, string>>, c: ClientRpc = defaut) => (await appeler<ResultatFiltre[]>("ana_filtrer_v1", { ...p(site, per), p_filtres: filtres }, c))[0] ?? null;
+export const lireAlertes = (c: ClientRpc = defaut) => appeler<Alerte[]>("ana_alertes_v1", {}, c);
+export const LIBELLE_ALERTE: Record<string, string> = { site_muet: "Le site n'émet plus", rejets_en_hausse: "Envois écartés en forte hausse" };
+
+// ---------------------------------------------------------------- réglages d'un site (installation autonome)
+export const ajouterSite = (url: string, fuseau: string, c: ClientRpc = defaut) => appeler<string>("ana_ajouter_site_v1", { p_url: url, p_fuseau: fuseau }, c);
+export type Reglages = { mode?: "essentiel" | "avance"; fuseau?: string; domaines?: string[]; consentement_requis?: boolean; signal_depart?: boolean; actif?: boolean };
+export const reglerSite = (site: string, r: Reglages, c: ClientRpc = defaut) => appeler<null>("ana_regler_site_v1", {
+  p_site: site, p_mode: r.mode ?? null, p_fuseau: r.fuseau ?? null, p_domaines: r.domaines ?? null,
+  p_consentement_requis: r.consentement_requis ?? null, p_signal_depart: r.signal_depart ?? null, p_actif: r.actif ?? null }, c);
+export const definirObjectif = (site: string, nom: string, type: "evenement" | "page", cible: string, c: ClientRpc = defaut) => appeler<number>("ana_definir_objectif_v1", { p_site: site, p_nom: nom, p_type: type, p_cible: cible }, c);
+export const retirerObjectif = (id: number, c: ClientRpc = defaut) => appeler<null>("ana_retirer_objectif_v1", { p_objectif: id }, c);
+
+/** Adresse saisie → adresse acceptée par le contrat : https, minuscules, sans chemin. Null si invalide. */
+export function normaliserAdresse(saisie: string): string | null {
+  const t = saisie.trim().toLowerCase();
+  if (!t) return null;
+  try {
+    const u = new URL(/^https?:\/\//.test(t) ? t : `https://${t}`);
+    return /^[a-z0-9.-]+\.[a-z]{2,}$/.test(u.hostname) ? `https://${u.hostname}` : null;
+  } catch { return null; }
+}
+/** Domaine du collecteur : fixé au déploiement. Tant qu'il ne l'est pas, le script n'est pas utilisable. */
+export const DOMAINE_COLLECTE: string | null = (import.meta.env?.VITE_OIA_COLLECTE as string | undefined) || null;
+export function extraitScript(site: Pick<SiteAnalytics, "cle_publique" | "mode" | "consentement_requis" | "signal_depart">, collecte: string | null = DOMAINE_COLLECTE): string {
+  const attrs = [`data-site="${site.cle_publique}"`];
+  if (site.mode === "avance") { attrs.push('data-mode="avance"'); if (site.consentement_requis === false) attrs.push('data-consentement="non"'); }
+  if (site.signal_depart) attrs.push('data-depart="oui"');
+  return `<script defer src="https://${collecte ?? "DOMAINE-DE-COLLECTE"}/oia.js" ${attrs.join(" ")}></script>`;
+}
+export const FUSEAUX = ["Europe/Paris", "Europe/London", "Europe/Brussels", "Europe/Zurich", "Europe/Madrid", "Europe/Berlin", "America/New_York", "America/Los_Angeles", "America/Montreal", "Asia/Dubai", "Asia/Singapore", "Asia/Tokyo", "Australia/Sydney", "UTC"];
+export function ilYA(instant: string | null | undefined, maintenant: Date = new Date()): string {
+  if (!instant) return "jamais";
+  const s = Math.max(0, Math.round((maintenant.getTime() - new Date(instant).getTime()) / 1000));
+  if (s < 90) return "à l'instant";
+  if (s < 5400) return `il y a ${Math.round(s / 60)} min`;
+  if (s < 129_600) return `il y a ${Math.round(s / 3600)} h`;
+  return `il y a ${Math.round(s / 86_400)} j`;
+}
+export const objectifsDemo: Objectif[] = [{ objectif_id: 1, nom: "Demande de devis", type: "evenement", cible: "devis", conversions: 85, visites: 5414, taux: 0.0157 }, { objectif_id: 2, nom: "Page de remerciement", type: "page", cible: "/merci", conversions: 60, visites: 5414, taux: 0.0111 }];
+export const tempsReelDemo: TempsReel = { visiteurs_actifs: 12, pages_vues: 31, depuis: "" };
