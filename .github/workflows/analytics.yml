@@ -56,9 +56,13 @@ jobs:
       - name: Navigateur pour les tests de bout en bout
         run: |
           npm install --global playwright@1
-          # Le binaire global, pas npx : le navigateur installé doit être celui de cette version précise.
-          "$(npm prefix --global)/bin/playwright" install --with-deps chromium
-          echo "NODE_PATH=$(npm root --global)" >> "$GITHUB_ENV"
+          export NODE_PATH="$(npm root --global)"
+          echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
+          # Le navigateur est installé par la copie exacte de l'outil que les tests chargeront.
+          cd infra/analytics
+          PAQUET="$(node -e "console.log(require.resolve('playwright/package.json'))")"
+          echo "outil de navigateur chargé par les tests : $PAQUET ($(node -e "console.log(require('playwright/package.json').version)"))"
+          node "$(dirname "$PAQUET")/cli.js" install --with-deps chromium chromium-headless-shell
       - name: Compilation TypeScript
         run: pnpm --filter @oia/analytics-engine typecheck
       - name: Tests (unitaires, PostgreSQL, sécurité et isolation, navigateur, intégration)
