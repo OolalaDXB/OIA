@@ -56,7 +56,8 @@ jobs:
       - name: Navigateur pour les tests de bout en bout
         run: |
           npm install --global playwright@1
-          npx playwright install --with-deps chromium
+          # Le binaire global, pas npx : le navigateur installé doit être celui de cette version précise.
+          "$(npm prefix --global)/bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$(npm root --global)" >> "$GITHUB_ENV"
       - name: Compilation TypeScript
         run: pnpm --filter @oia/analytics-engine typecheck
