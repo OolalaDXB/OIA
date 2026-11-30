@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CrmRouteImport } from './routes/crm'
 import { Route as DataRouteImport } from './routes/data'
@@ -27,6 +28,9 @@ import { Route as TendersRouteImport } from './routes/tenders'
 import { Route as TrainingRouteImport } from './routes/training'
 import { Route as VenturesRouteImport } from './routes/ventures'
 import { Route as VisibilityRouteImport } from './routes/visibility'
+import { Route as AnalyticsPortefeuilleRouteImport } from './routes/analytics_.portefeuille'
+import { Route as AnalyticsQualiteRouteImport } from './routes/analytics_.qualite'
+import { Route as AnalyticsReglagesRouteImport } from './routes/analytics_.reglages'
 import { Route as MoneyLookupIndexRouteImport } from './routes/money-lookup.index'
 import { Route as MoneyLookupOngletRouteImport } from './routes/money-lookup.$onglet'
 import { Route as PersonnelModuleRouteImport } from './routes/personnel/$module'
@@ -38,6 +42,11 @@ import { Route as VisibilitySitesRouteImport } from './routes/visibility.sites'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnalyticsRoute = AnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -125,6 +134,21 @@ const VisibilityRoute = VisibilityRouteImport.update({
   path: '/visibility',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AnalyticsPortefeuilleRoute = AnalyticsPortefeuilleRouteImport.update({
+  id: '/analytics_/portefeuille',
+  path: '/analytics/portefeuille',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnalyticsQualiteRoute = AnalyticsQualiteRouteImport.update({
+  id: '/analytics_/qualite',
+  path: '/analytics/qualite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnalyticsReglagesRoute = AnalyticsReglagesRouteImport.update({
+  id: '/analytics_/reglages',
+  path: '/analytics/reglages',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MoneyLookupIndexRoute = MoneyLookupIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -163,6 +187,7 @@ const VisibilitySitesRoute = VisibilitySitesRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/analytics': typeof AnalyticsRoute
   '/auth': typeof AuthRoute
   '/crm': typeof CrmRoute
   '/data': typeof DataRoute
@@ -180,6 +205,9 @@ export interface FileRoutesByFullPath {
   '/training': typeof TrainingRoute
   '/ventures': typeof VenturesRoute
   '/visibility': typeof VisibilityRouteWithChildren
+  '/analytics/portefeuille': typeof AnalyticsPortefeuilleRoute
+  '/analytics/qualite': typeof AnalyticsQualiteRoute
+  '/analytics/reglages': typeof AnalyticsReglagesRoute
   '/money-lookup/$onglet': typeof MoneyLookupOngletRoute
   '/personnel/$module': typeof PersonnelModuleRoute
   '/sites/$slug': typeof SitesSlugRoute
@@ -190,6 +218,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/analytics': typeof AnalyticsRoute
   '/auth': typeof AuthRoute
   '/crm': typeof CrmRoute
   '/data': typeof DataRoute
@@ -205,6 +234,9 @@ export interface FileRoutesByTo {
   '/tenders': typeof TendersRoute
   '/training': typeof TrainingRoute
   '/ventures': typeof VenturesRoute
+  '/analytics/portefeuille': typeof AnalyticsPortefeuilleRoute
+  '/analytics/qualite': typeof AnalyticsQualiteRoute
+  '/analytics/reglages': typeof AnalyticsReglagesRoute
   '/money-lookup/$onglet': typeof MoneyLookupOngletRoute
   '/personnel/$module': typeof PersonnelModuleRoute
   '/sites/$slug': typeof SitesSlugRoute
@@ -216,6 +248,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/analytics': typeof AnalyticsRoute
   '/auth': typeof AuthRoute
   '/crm': typeof CrmRoute
   '/data': typeof DataRoute
@@ -233,6 +266,9 @@ export interface FileRoutesById {
   '/training': typeof TrainingRoute
   '/ventures': typeof VenturesRoute
   '/visibility': typeof VisibilityRouteWithChildren
+  '/analytics_/portefeuille': typeof AnalyticsPortefeuilleRoute
+  '/analytics_/qualite': typeof AnalyticsQualiteRoute
+  '/analytics_/reglages': typeof AnalyticsReglagesRoute
   '/money-lookup/$onglet': typeof MoneyLookupOngletRoute
   '/personnel/$module': typeof PersonnelModuleRoute
   '/sites/$slug': typeof SitesSlugRoute
@@ -245,6 +281,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/analytics'
     | '/auth'
     | '/crm'
     | '/data'
@@ -262,6 +299,9 @@ export interface FileRouteTypes {
     | '/training'
     | '/ventures'
     | '/visibility'
+    | '/analytics/portefeuille'
+    | '/analytics/qualite'
+    | '/analytics/reglages'
     | '/money-lookup/$onglet'
     | '/personnel/$module'
     | '/sites/$slug'
@@ -272,6 +312,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/analytics'
     | '/auth'
     | '/crm'
     | '/data'
@@ -287,6 +328,9 @@ export interface FileRouteTypes {
     | '/tenders'
     | '/training'
     | '/ventures'
+    | '/analytics/portefeuille'
+    | '/analytics/qualite'
+    | '/analytics/reglages'
     | '/money-lookup/$onglet'
     | '/personnel/$module'
     | '/sites/$slug'
@@ -297,6 +341,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/analytics'
     | '/auth'
     | '/crm'
     | '/data'
@@ -314,6 +359,9 @@ export interface FileRouteTypes {
     | '/training'
     | '/ventures'
     | '/visibility'
+    | '/analytics_/portefeuille'
+    | '/analytics_/qualite'
+    | '/analytics_/reglages'
     | '/money-lookup/$onglet'
     | '/personnel/$module'
     | '/sites/$slug'
@@ -325,6 +373,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AnalyticsRoute: typeof AnalyticsRoute
   AuthRoute: typeof AuthRoute
   CrmRoute: typeof CrmRoute
   DataRoute: typeof DataRoute
@@ -342,6 +391,9 @@ export interface RootRouteChildren {
   TrainingRoute: typeof TrainingRoute
   VenturesRoute: typeof VenturesRoute
   VisibilityRoute: typeof VisibilityRouteWithChildren
+  AnalyticsPortefeuilleRoute: typeof AnalyticsPortefeuilleRoute
+  AnalyticsQualiteRoute: typeof AnalyticsQualiteRoute
+  AnalyticsReglagesRoute: typeof AnalyticsReglagesRoute
   PersonnelModuleRoute: typeof PersonnelModuleRoute
   SitesSlugRoute: typeof SitesSlugRoute
 }
@@ -353,6 +405,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/analytics': {
+      id: '/analytics'
+      path: '/analytics'
+      fullPath: '/analytics'
+      preLoaderRoute: typeof AnalyticsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -474,6 +533,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VisibilityRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/analytics_/portefeuille': {
+      id: '/analytics_/portefeuille'
+      path: '/analytics/portefeuille'
+      fullPath: '/analytics/portefeuille'
+      preLoaderRoute: typeof AnalyticsPortefeuilleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/analytics_/qualite': {
+      id: '/analytics_/qualite'
+      path: '/analytics/qualite'
+      fullPath: '/analytics/qualite'
+      preLoaderRoute: typeof AnalyticsQualiteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/analytics_/reglages': {
+      id: '/analytics_/reglages'
+      path: '/analytics/reglages'
+      fullPath: '/analytics/reglages'
+      preLoaderRoute: typeof AnalyticsReglagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/money-lookup/': {
       id: '/money-lookup/'
       path: '/'
@@ -558,6 +638,7 @@ const VisibilityRouteWithChildren = VisibilityRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AnalyticsRoute: AnalyticsRoute,
   AuthRoute: AuthRoute,
   CrmRoute: CrmRoute,
   DataRoute: DataRoute,
@@ -575,6 +656,9 @@ const rootRouteChildren: RootRouteChildren = {
   TrainingRoute: TrainingRoute,
   VenturesRoute: VenturesRoute,
   VisibilityRoute: VisibilityRouteWithChildren,
+  AnalyticsPortefeuilleRoute: AnalyticsPortefeuilleRoute,
+  AnalyticsQualiteRoute: AnalyticsQualiteRoute,
+  AnalyticsReglagesRoute: AnalyticsReglagesRoute,
   PersonnelModuleRoute: PersonnelModuleRoute,
   SitesSlugRoute: SitesSlugRoute,
 }

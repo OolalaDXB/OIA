@@ -1,0 +1,42 @@
+name: Analytics
+
+# CI des écrans OIA Analytics du cockpit : compilation, tests, construction.
+# Le moteur de mesure vit dans un dépôt privé, avec sa propre CI. Aucun secret, aucune base distante ici.
+
+on:
+  push:
+    paths: ["prototypes/oia-prototype/**", ".github/workflows/analytics.yml"]
+  pull_request:
+    paths: ["prototypes/oia-prototype/**", ".github/workflows/analytics.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: analytics-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cockpit:
+    name: Cockpit · compilation et tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: prototypes/oia-prototype
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - name: Compilation TypeScript
+        run: bunx tsc --noEmit
+      - name: Tests
+        run: bunx vitest run
+      - name: Construction
+        run: bunx vite build
+        env:
+          VITE_SUPABASE_URL: https://factice.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: cle-factice

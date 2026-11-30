@@ -1,0 +1,1215 @@
+openapi: 3.1.0
+info:
+  title: OIA Analytics — contrat de lecture
+  version: 1.3.0
+  description: 'Lecture seule des statistiques d''audience. Chaque appel est fait au nom d''un utilisateur connecté : il ne
+    voit que les sites des organisations dont il est membre. Les valeurs trop faibles ne sont jamais restituées ; l''état
+    de chaque valeur dit s''il s''agit d''une absence de mesure, d''un zéro, d''une valeur arrondie ou exacte. Ce document
+    décrit l''interface, pas le fonctionnement interne.'
+servers:
+- url: https://{projet}.supabase.co/rest/v1
+  variables:
+    projet:
+      default: PROJET
+      description: Référence du projet.
+security:
+- cle: []
+  jeton: []
+paths:
+  /rpc/ana_synthese_v1:
+    post:
+      operationId: ana_synthese_v1
+      summary: Synthèse d'une période
+      tags:
+      - Lecture
+      responses:
+        '200':
+          description: Lignes du résultat.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    visiteurs_quotidiens_cumules:
+                      type:
+                      - integer
+                      - 'null'
+                      description: 'Somme des visiteurs de chaque jour. Ce n''est pas un nombre de visiteurs uniques sur la
+                        période : un même visiteur n''est jamais relié d''un jour à l''autre.'
+                    visites:
+                      type:
+                      - integer
+                      - 'null'
+                    pages_vues:
+                      type:
+                      - integer
+                      - 'null'
+                    taux_rebond:
+                      type:
+                      - number
+                      - 'null'
+                      description: Entre 0 et 1.
+                    duree_moyenne_s:
+                      type:
+                      - number
+                      - 'null'
+                      description: Secondes.
+                    jours_mesures:
+                      type:
+                      - integer
+                      - 'null'
+                      description: Nombre de jours effectivement mesurés dans la période.
+                    provenances:
+                      type:
+                      - array
+                      - 'null'
+                      items: &id001
+                        type: string
+                      description: Origines des données de la période (mesure propre, import).
+                    arrondi:
+                      type:
+                      - boolean
+                      - 'null'
+                    etat:
+                      $ref: '#/components/schemas/Etat'
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_site
+              - p_du
+              - p_au
+              properties:
+                p_site:
+                  type: string
+                  description: Identifiant du site.
+                p_du:
+                  type: string
+                  format: date
+                  description: Premier jour, au fuseau du site.
+                p_au:
+                  type: string
+                  format: date
+                  description: Dernier jour inclus, au fuseau du site.
+                p_usage:
+                  type: string
+                  description: 'Usage de la lecture. Valeur par défaut : cockpit.'
+  /rpc/ana_serie_v1:
+    post:
+      operationId: ana_serie_v1
+      summary: Série quotidienne
+      tags:
+      - Lecture
+      responses:
+        '200':
+          description: Lignes du résultat.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    jour:
+                      type:
+                      - string
+                      - 'null'
+                      format: date
+                    provenance:
+                      type:
+                      - string
+                      - 'null'
+                    visiteurs:
+                      type:
+                      - integer
+                      - 'null'
+                    visites:
+                      type:
+                      - integer
+                      - 'null'
+                    pages_vues:
+                      type:
+                      - integer
+                      - 'null'
+                    rebonds:
+                      type:
+                      - integer
+                      - 'null'
+                    duree_s:
+                      type:
+                      - integer
+                      - 'null'
+                    etat:
+                      $ref: '#/components/schemas/Etat'
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_site
+              - p_du
+              - p_au
+              properties:
+                p_site:
+                  type: string
+                  description: Identifiant du site.
+                p_du:
+                  type: string
+                  format: date
+                  description: Premier jour, au fuseau du site.
+                p_au:
+                  type: string
+                  format: date
+                  description: Dernier jour inclus, au fuseau du site.
+                p_usage:
+                  type: string
+                  description: 'Usage de la lecture. Valeur par défaut : cockpit.'
+  /rpc/ana_ventilation_v1:
+    post:
+      operationId: ana_ventilation_v1
+      summary: Ventilation par dimension
+      tags:
+      - Lecture
+      responses:
+        '200':
+          description: Lignes du résultat.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    cle:
+                      type:
+                      - string
+                      - 'null'
+                      description: Valeur de la dimension. Les valeurs sous le seuil de restitution sont absentes.
+                    visiteurs:
+                      type:
+                      - integer
+                      - 'null'
+                    visites:
+                      type:
+                      - integer
+                      - 'null'
+                    pages_vues:
+                      type:
+                      - integer
+                      - 'null'
+                    occurrences:
+                      type:
+                      - integer
+                      - 'null'
+                    provenances:
+                      type:
+                      - array
+                      - 'null'
+                      items: *id001
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_site
+              - p_du
+              - p_au
+              - p_dimension
+              properties:
+                p_site:
+                  type: string
+                  description: Identifiant du site.
+                p_du:
+                  type: string
+                  format: date
+                  description: Premier jour, au fuseau du site.
+                p_au:
+                  type: string
+                  format: date
+                  description: Dernier jour inclus, au fuseau du site.
+                p_dimension:
+                  type: string
+                  description: 'Dimension : referent, page, page_entree, pays, appareil, et les autres dimensions publiées
+                    par le service.'
+                p_limite:
+                  type: integer
+                  description: 'Nombre maximal de lignes. Défaut : 50.'
+                p_usage:
+                  type: string
+                  description: 'Usage de la lecture. Valeur par défaut : cockpit.'
+  /rpc/ana_filtrer_v1:
+    post:
+      operationId: ana_filtrer_v1
+      summary: Indicateurs d'une période sous filtre croisé
+      tags:
+      - Lecture
+      responses:
+        '200':
+          description: Lignes du résultat.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    disponible:
+                      type:
+                      - boolean
+                      - 'null'
+                      description: Faux si l'effectif est trop faible ou le filtre refusé.
+                    raison:
+                      type:
+                      - string
+                      - 'null'
+                      description: Motif quand disponible est faux.
+                    visites:
+                      type:
+                      - integer
+                      - 'null'
+                      description: Valeur arrondie.
+                    pages_vues:
+                      type:
+                      - integer
+                      - 'null'
+                      description: Valeur arrondie.
+                    rebonds:
+                      type:
+                      - integer
+                      - 'null'
+                      description: Valeur arrondie.
+                    duree_s:
+                      type:
+                      - integer
+                      - 'null'
+                    couvert_du:
+                      type:
+                      - string
+                      - 'null'
+                      format: date
+                      description: Premier jour réellement couvert par le calcul.
+                    couvert_au:
+                      type:
+                      - string
+                      - 'null'
+                      format: date
+                      description: Dernier jour réellement couvert par le calcul.
+                    partiel:
+                      type:
+                      - boolean
+                      - 'null'
+                      description: Vrai si la période demandée n'est couverte qu'en partie.
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_site
+              - p_du
+              - p_au
+              - p_filtres
+              properties:
+                p_site:
+                  type: string
+                  description: Identifiant du site.
+                p_du:
+                  type: string
+                  format: date
+                  description: Premier jour, au fuseau du site.
+                p_au:
+                  type: string
+                  format: date
+                  description: Dernier jour inclus, au fuseau du site.
+                p_filtres:
+                  type: object
+                  additionalProperties:
+                    type: string
+                  description: Critères, par exemple {"pays":"FR"}.
+                p_usage:
+                  type: string
+                  description: 'Usage de la lecture. Valeur par défaut : cockpit.'
+  /rpc/ana_trafic_ia_v1:
+    post:
+      operationId: ana_trafic_ia_v1
+      summary: Visites venues d'assistants IA
+      tags:
+      - Lecture
+      responses:
+        '200':
+          description: Lignes du résultat.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    moteur:
+                      type:
+                      - string
+                      - 'null'
+                    preuve:
+                      type:
+                      - string
+                      - 'null'
+                      description: referent_observe, campagne_declaree ou source_plausible.
+                    visites:
+                      type:
+                      - integer
+                      - 'null'
+                    version_regles:
+                      type:
+                      - integer
+                      - 'null'
+                      description: Version des règles de classement appliquées.
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_site
+              - p_du
+              - p_au
+              properties:
+                p_site:
+                  type: string
+                  description: Identifiant du site.
+                p_du:
+                  type: string
+                  format: date
+                  description: Premier jour, au fuseau du site.
+                p_au:
+                  type: string
+                  format: date
+                  description: Dernier jour inclus, au fuseau du site.
+                p_usage:
+                  type: string
+                  description: 'Usage de la lecture. Valeur par défaut : cockpit.'
+  /rpc/ana_qualite_v1:
+    post:
+      operationId: ana_qualite_v1
+      summary: Événements refusés, par jour et par motif
+      tags:
+      - Lecture
+      responses:
+        '200':
+          description: Lignes du résultat.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    jour:
+                      type:
+                      - string
+                      - 'null'
+                      format: date
+                    motif:
+                      type:
+                      - string
+                      - 'null'
+                    nombre:
+                      type:
+                      - integer
+                      - 'null'
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_site
+              - p_du
+              - p_au
+              properties:
+                p_site:
+                  type: string
+                  description: Identifiant du site.
+                p_du:
+                  type: string
+                  format: date
+                  description: Premier jour, au fuseau du site.
+                p_au:
+                  type: string
+                  format: date
+                  description: Dernier jour inclus, au fuseau du site.
+  /rpc/ana_objectifs_v1:
+    post:
+      operationId: ana_objectifs_v1
+      summary: Objectifs de conversion mesurés
+      tags:
+      - Lecture
+      responses:
+        '200':
+          description: Lignes du résultat.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    objectif_id:
+                      type:
+                      - integer
+                      - 'null'
+                    nom:
+                      type:
+                      - string
+                      - 'null'
+                    type:
+                      type:
+                      - string
+                      - 'null'
+                    cible:
+                      type:
+                      - string
+                      - 'null'
+                    conversions:
+                      type:
+                      - integer
+                      - 'null'
+                    visites:
+                      type:
+                      - integer
+                      - 'null'
+                    taux:
+                      type:
+                      - number
+                      - 'null'
+                      description: Entre 0 et 1.
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_site
+              - p_du
+              - p_au
+              properties:
+                p_site:
+                  type: string
+                  description: Identifiant du site.
+                p_du:
+                  type: string
+                  format: date
+                  description: Premier jour, au fuseau du site.
+                p_au:
+                  type: string
+                  format: date
+                  description: Dernier jour inclus, au fuseau du site.
+                p_usage:
+                  type: string
+                  description: 'Usage de la lecture. Valeur par défaut : cockpit.'
+  /rpc/ana_temps_reel_v1:
+    post:
+      operationId: ana_temps_reel_v1
+      summary: Activité des dernières minutes
+      tags:
+      - Lecture
+      responses:
+        '200':
+          description: Lignes du résultat.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    visiteurs_actifs:
+                      type:
+                      - integer
+                      - 'null'
+                    pages_vues:
+                      type:
+                      - integer
+                      - 'null'
+                    depuis:
+                      type:
+                      - string
+                      - 'null'
+                      format: date-time
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_site
+              properties:
+                p_site:
+                  type: string
+                  description: Identifiant du site.
+                p_usage:
+                  type: string
+                  description: 'Usage de la lecture. Valeur par défaut : cockpit.'
+  /rpc/ana_alertes_v1:
+    post:
+      operationId: ana_alertes_v1
+      summary: Alertes ouvertes sur les sites accessibles
+      tags:
+      - Lecture
+      responses:
+        '200':
+          description: Lignes du résultat.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    site_id:
+                      type:
+                      - string
+                      - 'null'
+                    type:
+                      type:
+                      - string
+                      - 'null'
+                    detail:
+                      type:
+                      - string
+                      - 'null'
+                    ouverte_le:
+                      type:
+                      - string
+                      - 'null'
+                      format: date-time
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+  /rpc/ana_collecte_v1:
+    post:
+      operationId: ana_collecte_v1
+      summary: État d'ouverture de la collecte d'un site
+      tags:
+      - Lecture
+      responses:
+        '200':
+          description: Lignes du résultat.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    ouverte:
+                      type:
+                      - boolean
+                      - 'null'
+                    raison:
+                      type:
+                      - string
+                      - 'null'
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_site
+              properties:
+                p_site:
+                  type: string
+                  description: Identifiant du site.
+  /ana_sites_v1:
+    get:
+      operationId: ana_sites_v1
+      summary: Sites accessibles à l'appelant
+      tags:
+      - Lecture
+      parameters:
+      - name: select
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Colonnes voulues, séparées par des virgules.
+      responses:
+        '200':
+          description: Lignes visibles par l'appelant.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    site_id:
+                      type:
+                      - string
+                      - 'null'
+                    client_id:
+                      type:
+                      - string
+                      - 'null'
+                    domaines:
+                      type:
+                      - array
+                      - 'null'
+                      items: *id001
+                    fuseau:
+                      type:
+                      - string
+                      - 'null'
+                    actif:
+                      type:
+                      - boolean
+                      - 'null'
+                    mode:
+                      type:
+                      - string
+                      - 'null'
+                    consentement_requis:
+                      type:
+                      - boolean
+                      - 'null'
+                    signal_depart:
+                      type:
+                      - boolean
+                      - 'null'
+                    cle_publique:
+                      type:
+                      - string
+                      - 'null'
+                    script_verifie_le:
+                      type:
+                      - string
+                      - 'null'
+                      format: date-time
+                    dernier_evenement_le:
+                      type:
+                      - string
+                      - 'null'
+                      format: date-time
+                    bascule_le:
+                      type:
+                      - string
+                      - 'null'
+                      format: date
+                    cree_le:
+                      type:
+                      - string
+                      - 'null'
+                      format: date-time
+                    quota_atteint:
+                      type:
+                      - boolean
+                      - 'null'
+                    statut_script:
+                      type:
+                      - string
+                      - 'null'
+        '401':
+          $ref: '#/components/responses/Refus'
+  /plateforme_organisations_v1:
+    get:
+      operationId: plateforme_organisations_v1
+      summary: Organisations de l'appelant
+      tags:
+      - Lecture
+      parameters:
+      - name: select
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Colonnes voulues, séparées par des virgules.
+      responses:
+        '200':
+          description: Lignes visibles par l'appelant.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    organisation_id:
+                      type:
+                      - string
+                      - 'null'
+                    nom:
+                      type:
+                      - string
+                      - 'null'
+                    offre:
+                      type:
+                      - string
+                      - 'null'
+                    mon_role:
+                      type:
+                      - string
+                      - 'null'
+                    sites_max:
+                      type:
+                      - integer
+                      - 'null'
+                    evenements_mensuels:
+                      type:
+                      - integer
+                      - 'null'
+                    evenements_du_mois:
+                      type:
+                      - integer
+                      - 'null'
+                    sites:
+                      type:
+                      - integer
+                      - 'null'
+        '401':
+          $ref: '#/components/responses/Refus'
+  /rpc/ana_etat_collecte_v1:
+    post:
+      operationId: ana_etat_collecte_v1
+      summary: État de la collecte d'un site (compteurs et dates uniquement)
+      tags:
+      - Lecture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_site
+              properties:
+                p_site:
+                  type: string
+                  description: Identifiant du site.
+      responses:
+        '200':
+          description: Une ligne.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    statut_script:
+                      type:
+                      - string
+                      - 'null'
+                      description: en_attente, verifie ou muet.
+                    dernier_evenement_le:
+                      type:
+                      - string
+                      - 'null'
+                      format: date-time
+                    collecte_ouverte:
+                      type:
+                      - boolean
+                      - 'null'
+                    raison_fermeture:
+                      type:
+                      - string
+                      - 'null'
+                      description: À afficher telle quelle quand la collecte est fermée.
+                    acceptes_aujourdhui:
+                      type:
+                      - integer
+                      - 'null'
+                      description: Arrondi en mode essentiel.
+                    acceptes_7j:
+                      type:
+                      - integer
+                      - 'null'
+                      description: Arrondi en mode essentiel.
+                    refuses_aujourdhui:
+                      type:
+                      - integer
+                      - 'null'
+                    refuses_7j:
+                      type:
+                      - integer
+                      - 'null'
+                    arrondi:
+                      type:
+                      - boolean
+                      - 'null'
+                      description: Vrai si les envois acceptés sont arrondis.
+                    dernier_calcul_le:
+                      type:
+                      - string
+                      - 'null'
+                      format: date-time
+                    jours_en_attente:
+                      type:
+                      - integer
+                      - 'null'
+                      description: Journées dont les statistiques restent à calculer.
+                    attente_depuis:
+                      type:
+                      - string
+                      - 'null'
+                      format: date-time
+                    calcul_en_erreur:
+                      type:
+                      - boolean
+                      - 'null'
+                    quota_utilise:
+                      type:
+                      - integer
+                      - 'null'
+                    quota_mensuel:
+                      type:
+                      - integer
+                      - 'null'
+                    quota_atteint:
+                      type:
+                      - boolean
+                      - 'null'
+                    plafond_minute:
+                      type:
+                      - integer
+                      - 'null'
+                      description: Événements acceptés par minute et par site.
+                    jours_mesures_30j:
+                      type:
+                      - integer
+                      - 'null'
+                    premier_jour_mesure:
+                      type:
+                      - string
+                      - 'null'
+                      format: date
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+  /rpc/ana_portefeuille_v1:
+    post:
+      operationId: ana_portefeuille_v1
+      summary: 'Portefeuille : une ligne par site accessible (synthèse, période précédente, état de collecte). Aucun total
+        entre sites.'
+      tags:
+      - Lecture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_du
+              - p_au
+              properties:
+                p_du:
+                  type: string
+                  format: date
+                p_au:
+                  type: string
+                  format: date
+                  description: 366 jours au plus.
+                p_organisation:
+                  type:
+                  - string
+                  - 'null'
+                  description: Limite à une organisation dont l'appelant est membre.
+      responses:
+        '200':
+          description: Une ligne par site.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    site_id:
+                      type: &id002
+                      - string
+                      - 'null'
+                    organisation_id:
+                      type: *id002
+                    organisation:
+                      type: *id002
+                    domaine:
+                      type: *id002
+                    mode:
+                      type: *id002
+                    visites:
+                      type: &id003
+                      - integer
+                      - 'null'
+                    pages_vues:
+                      type: *id003
+                    visiteurs_quotidiens_cumules:
+                      type: *id003
+                      description: Par site. Ne s'additionne pas entre sites.
+                    etat:
+                      $ref: '#/components/schemas/Etat'
+                    arrondi:
+                      type: &id004
+                      - boolean
+                      - 'null'
+                    jours_mesures:
+                      type: *id003
+                    jours_periode:
+                      type: *id003
+                    visites_avant:
+                      type: *id003
+                    etat_avant:
+                      $ref: '#/components/schemas/Etat'
+                    statut_script:
+                      type: *id002
+                    dernier_evenement_le:
+                      type: &id005
+                      - string
+                      - 'null'
+                      format: date-time
+                    collecte_ouverte:
+                      type: *id004
+                    raison_fermeture:
+                      type: *id002
+                    acceptes_7j:
+                      type: *id003
+                    refuses_7j:
+                      type: *id003
+                    dernier_calcul_le:
+                      type: *id005
+                      format: date-time
+                    jours_en_attente:
+                      type: *id003
+                    attente_depuis:
+                      type: *id005
+                      format: date-time
+                    calcul_en_erreur:
+                      type: *id004
+                    quota_utilise:
+                      type: *id003
+                    quota_mensuel:
+                      type: *id003
+                    quota_atteint:
+                      type: *id004
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+  /rpc/ana_anomalies_v1:
+    post:
+      operationId: ana_anomalies_v1
+      summary: Journées à la fréquentation inhabituelle (comparaison déterministe aux mêmes jours de semaine)
+      tags:
+      - Lecture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_site
+              - p_du
+              - p_au
+              properties:
+                p_site:
+                  type: string
+                p_du:
+                  type: string
+                  format: date
+                p_au:
+                  type: string
+                  format: date
+      responses:
+        '200':
+          description: Une ligne par journée complète.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    jour:
+                      type: string
+                      format: date
+                    visites:
+                      type:
+                      - integer
+                      - 'null'
+                    reference:
+                      type:
+                      - number
+                      - 'null'
+                      description: Médiane des mêmes jours de semaine, huit semaines précédentes.
+                    ecart:
+                      type:
+                      - number
+                      - 'null'
+                      description: Écart relatif à la référence.
+                    sens:
+                      type:
+                      - string
+                      - 'null'
+                      enum:
+                      - hausse
+                      - baisse
+                      - null
+                    seuil:
+                      type:
+                      - number
+                      - 'null'
+                    jours_reference:
+                      type: integer
+                    juge:
+                      type: boolean
+                    motif_non_juge:
+                      type:
+                      - string
+                      - 'null'
+                      enum:
+                      - jour_non_mesure
+                      - effectif_insuffisant
+                      - reference_insuffisante
+                      - null
+                    arrondi:
+                      type: boolean
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+components:
+  securitySchemes:
+    cle:
+      type: apiKey
+      in: header
+      name: apikey
+      description: Clé publique du projet.
+    jeton:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Jeton de l'utilisateur connecté.
+  schemas:
+    Etat:
+      type: string
+      enum:
+      - non_mesure
+      - aucune
+      - insuffisant
+      - arrondi
+      - exact
+      description: 'non_mesure : aucune mesure sur la période (afficher « — »). aucune : mesuré, zéro (afficher « 0 »). insuffisant
+        : effectif trop faible pour être restitué. arrondi : valeur arrondie (afficher « ≈ »). exact : valeur exacte.'
+    Erreur:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type:
+          - string
+          - 'null'
+        hint:
+          type:
+          - string
+          - 'null'
+  responses:
+    Refus:
+      description: 'Appel refusé : non connecté, site inaccessible ou paramètre invalide.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'

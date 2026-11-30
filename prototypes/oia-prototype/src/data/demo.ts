@@ -137,6 +137,7 @@ export const vueSite = {
 
 export const modules = [
   { slug: "visibility", nom: "Visibility", etat: "Priorité", statut: "verifier", role: "Mesurer et améliorer la présence des sites dans Google et les IA.", cle: "3 sites suivis · présence IA : 12 %", couleur: "module-visibility" },
+  { slug: "analytics", nom: "Analytics", etat: "En construction", statut: "verifier", role: "Mesurer le trafic réel des sites, sans cookie de suivi.", cle: "Moteur prêt · pas encore en service", couleur: "module-data" },
   { slug: "money-lookup", nom: "Money Lookup", etat: "En veille", statut: "verifier", role: "Tout l'argent à aller chercher : financements, appels d'offres, investisseurs.", cle: "7 opportunités · 2 ferment sous 10 jours", couleur: "module-funding" },
   { slug: "crm", nom: "CRM", etat: "Briques en place", statut: "conforme", role: "Organiser les relations et leur suivi.", cle: "Cadre relationnel posé", couleur: "module-crm" },
   { slug: "portefeuille", nom: "Portefeuille", etat: "Briques en place", statut: "conforme", role: "Suivre les projets du studio et leur avancement.", cle: "4 projets suivis", couleur: "module-ventures" },
