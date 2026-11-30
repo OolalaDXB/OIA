@@ -40,6 +40,7 @@ Date : 28 novembre 2026. **Proposé, non appliqué** : la migration `infra/analy
 | `ana_trafic_ia_v1(site, du, au, usage)` | `moteur`, `preuve`, `visites`, `version_regles` | Oui |
 | `ana_filtrer_v1(site, du, au, filtres, usage)` | `disponible`, `raison`, `visites`, `pages_vues`, `rebonds`, `duree_s`, `couvert_du`, `couvert_au`, `partiel` | Non |
 | `ana_collecte_v1(site)` | `ouverte`, `raison` | Non |
+| `ana_etat_collecte_v1(site)` | `statut_script`, `dernier_evenement_le`, `collecte_ouverte`, `raison_fermeture`, `acceptes_aujourdhui`, `acceptes_7j`, `refuses_aujourdhui`, `refuses_7j`, `arrondi`, `dernier_calcul_le`, `jours_en_attente`, `attente_depuis`, `calcul_en_erreur`, `quota_utilise`, `quota_mensuel`, `quota_atteint`, `plafond_minute`, `jours_mesures_30j`, `premier_jour_mesure` | Non |
 | `ana_qualite_v1(site, du, au)` | Événements refusés : `jour`, `motif`, `nombre` | Non |
 | `ana_alertes_v1()` | Alertes ouvertes des sites de l'appelant : `site_id`, `type`, `detail`, `ouverte_le` | Non |
 | `ana_temps_reel_v1(site, usage)` | Cinq dernières minutes : `visiteurs_actifs`, `pages_vues`, `depuis` | Non |
@@ -102,3 +103,9 @@ Types rendus aux clients : `site_muet` (site vérifié sans événement depuis s
 ## Description formelle
 
 Le contrat de lecture est décrit au format OpenAPI 3.1 dans `analytics-lecture.openapi.yaml`.
+
+## État de la collecte d'un site
+
+`ana_etat_collecte_v1` rend en une ligne ce que l'écran « Qualité de collecte » affiche : installation, dernier événement, envois acceptés et écartés (aujourd'hui et sur 7 jours, au fuseau du site), fraîcheur du calcul, quota du mois, limite par minute, couverture des 30 derniers jours. Uniquement des compteurs et des dates. En mode essentiel, les envois acceptés sont arrondis et `arrondi` vaut vrai. Un site inaccessible à l'appelant lève la même erreur qu'un site inexistant.
+
+L'écran en tire un verdict par des règles fixes : collecte fermée, quota atteint, aucun événement reçu, site muet (à corriger) ; calcul en erreur, calcul en retard de plus de trente minutes, plus de la moitié des envois écartés sur au moins vingt envois, quota utilisé à 80 % ou plus (à regarder) ; sinon la mesure fonctionne.

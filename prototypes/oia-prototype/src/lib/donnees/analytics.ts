@@ -242,3 +242,79 @@ export function ilYA(instant: string | null | undefined, maintenant: Date = new 
 }
 export const objectifsDemo: Objectif[] = [{ objectif_id: 1, nom: "Demande de devis", type: "evenement", cible: "devis", conversions: 85, visites: 5414, taux: 0.0157 }, { objectif_id: 2, nom: "Page de remerciement", type: "page", cible: "/merci", conversions: 60, visites: 5414, taux: 0.0111 }];
 export const tempsReelDemo: TempsReel = { visiteurs_actifs: 12, pages_vues: 31, depuis: "" };
+
+// ---------------------------------------------------------------- qualité de collecte
+/** État de la collecte d'un site : uniquement des compteurs et des dates (contrat ana_etat_collecte_v1). */
+export type EtatCollecteSite = {
+  statut_script: SiteAnalytics["statut_script"]; dernier_evenement_le: string | null;
+  collecte_ouverte: boolean; raison_fermeture: string | null;
+  acceptes_aujourdhui: number; acceptes_7j: number; refuses_aujourdhui: number; refuses_7j: number; arrondi: boolean;
+  dernier_calcul_le: string | null; jours_en_attente: number; attente_depuis: string | null; calcul_en_erreur: boolean;
+  quota_utilise: number; quota_mensuel: number | null; quota_atteint: boolean | null; plafond_minute: number;
+  jours_mesures_30j: number; premier_jour_mesure: string | null;
+};
+export const lireEtatCollecte = async (site: string, c: ClientRpc = defaut) => (await appeler<EtatCollecteSite[]>("ana_etat_collecte_v1", { p_site: site }, c))[0] ?? null;
+
+export type Niveau = "conforme" | "verifier" | "bloquant";
+export type Constat = { code: string; niveau: Niveau; titre: string; detail: string; action: string | null };
+const MINUTE = 60_000;
+/**
+ * Lit l'état d'un site et rend les constats, du plus grave au moins grave. Le premier est le verdict.
+ * Règles simples et explicables, sans seuil caché : chaque constat dit ce qui est observé et quoi faire.
+ */
+export function diagnostiquer(e: EtatCollecteSite, maintenant: Date = new Date()): Constat[] {
+  const c: Constat[] = [];
+  const depuis = (i: string | null) => i ? maintenant.getTime() - new Date(i).getTime() : null;
+  if (!e.collecte_ouverte) c.push({ code: "collecte_fermee", niveau: "bloquant", titre: "La collecte est fermée", detail: e.raison_fermeture ?? "Les événements envoyés ne sont pas enregistrés.", action: "Demander l'ouverture de la collecte pour cette organisation." });
+  if (e.quota_atteint) c.push({ code: "quota_atteint", niveau: "bloquant", titre: "Quota mensuel atteint", detail: "Les événements ne sont plus enregistrés jusqu'au mois prochain.", action: "Passer à une offre supérieure, ou attendre le début du mois." });
+  if (e.statut_script === "en_attente") c.push({ code: "jamais_recu", niveau: "bloquant", titre: "Aucun événement reçu", detail: "Le script n'a encore rien envoyé pour ce site.", action: "Coller le script dans le <head> des pages, puis ouvrir une page dans un navigateur ordinaire." });
+  if (e.statut_script === "muet") c.push({ code: "muet", niveau: "bloquant", titre: "Le site n'émet plus", detail: `Dernier événement reçu ${ilYA(e.dernier_evenement_le, maintenant)}.`, action: "Vérifier que le script est toujours présent sur les pages et qu'aucun bloqueur de contenu du site ne l'écarte." });
+  if (e.calcul_en_erreur) c.push({ code: "calcul_en_erreur", niveau: "verifier", titre: "Un calcul a échoué", detail: "Les statistiques d'au moins une journée n'ont pas pu être calculées ; une nouvelle tentative est programmée.", action: "Si le message persiste plus d'une heure, le signaler au support." });
+  const attente = depuis(e.attente_depuis);
+  if (!e.calcul_en_erreur && e.jours_en_attente > 0 && attente !== null && attente > 30 * MINUTE) c.push({ code: "calcul_en_retard", niveau: "verifier", titre: "Statistiques en retard", detail: `Des événements reçus ${ilYA(e.attente_depuis, maintenant)} ne sont pas encore dans les statistiques.`, action: "Le calcul passe toutes les cinq minutes. Si le retard dure, le signaler au support." });
+  const total = e.acceptes_7j + e.refuses_7j;
+  if (total >= 20 && e.refuses_7j / total > 0.5) c.push({ code: "beaucoup_de_refus", niveau: "verifier", titre: "Plus de la moitié des envois sont écartés", detail: `${e.refuses_7j.toLocaleString("fr-FR")} envois écartés sur 7 jours, pour ${e.arrondi ? "environ " : ""}${e.acceptes_7j.toLocaleString("fr-FR")} acceptés.`, action: "Regarder les motifs ci-dessous : chacun indique quoi corriger." });
+  if (e.quota_mensuel && !e.quota_atteint && e.quota_utilise / e.quota_mensuel >= 0.8) c.push({ code: "quota_proche", niveau: "verifier", titre: "Quota mensuel bientôt atteint", detail: `${Math.round((e.quota_utilise / e.quota_mensuel) * 100)} % du quota du mois est utilisé.`, action: "Prévoir une offre supérieure avant la fin du mois." });
+  if (c.length === 0) c.push({ code: "tout_va_bien", niveau: "conforme", titre: "La mesure fonctionne", detail: `Dernier événement reçu ${ilYA(e.dernier_evenement_le, maintenant)}.`, action: null });
+  const ordre: Niveau[] = ["bloquant", "verifier", "conforme"];
+  return c.sort((a, b) => ordre.indexOf(a.niveau) - ordre.indexOf(b.niveau));
+}
+/** Ce qu'il faut faire pour chaque motif d'envoi écarté. Absent : rien à faire. */
+export const ACTION_REJET: Record<string, string> = {
+  domaine_non_declare: "Ajouter ce domaine au site, ou retirer le script des pages qui n'en font pas partie.",
+  origine_non_declaree: "Le script est appelé depuis une autre adresse que celles du site : vérifier où il a été copié.",
+  incompatible_mode: "Recopier le script depuis « Sites et installation » : il ne correspond plus au mode du site.",
+  sans_consentement: "Normal si le visiteur n'a pas encore accepté. Sinon, vérifier le branchement du bandeau de consentement.",
+  propriete_refusee: "Retirer les données personnelles (courriel, nom, téléphone) des propriétés d'événements.",
+  invalide: "Recopier le script d'origine : l'envoi ne respecte pas le format attendu.",
+  debit_depasse: "Trop d'événements par minute pour ce site : vérifier qu'un événement n'est pas envoyé en boucle.",
+  quota_depasse: "Le quota du mois est atteint, ou la collecte n'est pas ouverte.",
+  site_inactif: "Réactiver le site dans « Sites et installation ».",
+  jour_incoherent: "Rien à faire : envoi arrivé avec une date impossible.",
+  robot: "Rien à faire : les robots sont écartés pour ne pas fausser l'audience.",
+  cle_inconnue: "Recopier le script : la clé du site est erronée.",
+};
+Object.assign(LIBELLE_REJET, { origine_non_declaree: "Envoi depuis une adresse étrangère au site", debit_depasse: "Trop d'événements par minute", quota_depasse: "Quota atteint ou collecte fermée" });
+/** Les N derniers jours, aujourd'hui compris : la collecte se suit en direct, contrairement aux statistiques (journées complètes). */
+export function jusquAujourdhui(jours: number, maintenant: Date = new Date()): Periode {
+  const fin = Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth(), maintenant.getUTCDate());
+  return { du: new Date(fin - (jours - 1) * 86_400_000).toISOString().slice(0, 10), au: new Date(fin).toISOString().slice(0, 10) };
+}
+/** Les 30 derniers jours, du plus ancien au plus récent, avec leur mesure : présent, absent, ou avant le premier jour mesuré. */
+export function couverture30j(serie: JourSerie[], premier: string | null, maintenant: Date = new Date()): { jour: string; etat: "mesure" | "absent" | "avant" }[] {
+  const mesures = new Set(serie.filter((j) => j.provenance === "oia_analytics").map((j) => j.jour));
+  const fin = Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth(), maintenant.getUTCDate());
+  return Array.from({ length: 30 }, (_, i) => {
+    const jour = new Date(fin - (29 - i) * 86_400_000).toISOString().slice(0, 10);
+    return { jour, etat: mesures.has(jour) ? "mesure" as const : premier && jour >= premier ? "absent" as const : "avant" as const };
+  });
+}
+/** Démonstration : un site sain, avec des instants proches de maintenant. */
+export const etatCollecteDemo = (maintenant: Date = new Date()): EtatCollecteSite => ({
+  statut_script: "verifie", dernier_evenement_le: new Date(maintenant.getTime() - 20_000).toISOString(), collecte_ouverte: true, raison_fermeture: null,
+  acceptes_aujourdhui: 1840, acceptes_7j: 12960, refuses_aujourdhui: 61, refuses_7j: 798, arrondi: false,
+  dernier_calcul_le: new Date(maintenant.getTime() - 3 * 60_000).toISOString(), jours_en_attente: 0, attente_depuis: null, calcul_en_erreur: false,
+  quota_utilise: 41200, quota_mensuel: 100000, quota_atteint: false, plafond_minute: 600, jours_mesures_30j: 30, premier_jour_mesure: null,
+});
+/** Libellé court de l'installation, pour une tuile. */
+export const LIBELLE_INSTALLATION: Record<SiteAnalytics["statut_script"], string> = { en_attente: "En attente", verifie: "Détectée", muet: "Muette" };

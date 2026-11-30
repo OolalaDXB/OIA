@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: OIA Analytics — contrat de lecture
-  version: 1.0.0
+  version: 1.1.0
   description: 'Lecture seule des statistiques d''audience. Chaque appel est fait au nom d''un utilisateur connecté : il ne
     voit que les sites des organisations dont il est membre. Les valeurs trop faibles ne sont jamais restituées ; l''état
     de chaque valeur dit s''il s''agit d''une absence de mesure, d''un zéro, d''une valeur arrondie ou exacte. Ce document
@@ -847,6 +847,128 @@ paths:
                       - integer
                       - 'null'
         '401':
+          $ref: '#/components/responses/Refus'
+  /rpc/ana_etat_collecte_v1:
+    post:
+      operationId: ana_etat_collecte_v1
+      summary: État de la collecte d'un site (compteurs et dates uniquement)
+      tags:
+      - Lecture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_site
+              properties:
+                p_site:
+                  type: string
+                  description: Identifiant du site.
+      responses:
+        '200':
+          description: Une ligne.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    statut_script:
+                      type:
+                      - string
+                      - 'null'
+                      description: en_attente, verifie ou muet.
+                    dernier_evenement_le:
+                      type:
+                      - string
+                      - 'null'
+                      format: date-time
+                    collecte_ouverte:
+                      type:
+                      - boolean
+                      - 'null'
+                    raison_fermeture:
+                      type:
+                      - string
+                      - 'null'
+                      description: À afficher telle quelle quand la collecte est fermée.
+                    acceptes_aujourdhui:
+                      type:
+                      - integer
+                      - 'null'
+                      description: Arrondi en mode essentiel.
+                    acceptes_7j:
+                      type:
+                      - integer
+                      - 'null'
+                      description: Arrondi en mode essentiel.
+                    refuses_aujourdhui:
+                      type:
+                      - integer
+                      - 'null'
+                    refuses_7j:
+                      type:
+                      - integer
+                      - 'null'
+                    arrondi:
+                      type:
+                      - boolean
+                      - 'null'
+                      description: Vrai si les envois acceptés sont arrondis.
+                    dernier_calcul_le:
+                      type:
+                      - string
+                      - 'null'
+                      format: date-time
+                    jours_en_attente:
+                      type:
+                      - integer
+                      - 'null'
+                      description: Journées dont les statistiques restent à calculer.
+                    attente_depuis:
+                      type:
+                      - string
+                      - 'null'
+                      format: date-time
+                    calcul_en_erreur:
+                      type:
+                      - boolean
+                      - 'null'
+                    quota_utilise:
+                      type:
+                      - integer
+                      - 'null'
+                    quota_mensuel:
+                      type:
+                      - integer
+                      - 'null'
+                    quota_atteint:
+                      type:
+                      - boolean
+                      - 'null'
+                    plafond_minute:
+                      type:
+                      - integer
+                      - 'null'
+                      description: Événements acceptés par minute et par site.
+                    jours_mesures_30j:
+                      type:
+                      - integer
+                      - 'null'
+                    premier_jour_mesure:
+                      type:
+                      - string
+                      - 'null'
+                      format: date
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
           $ref: '#/components/responses/Refus'
 components:
   securitySchemes:

@@ -141,6 +141,7 @@ export function VueAnalytics({ maintenant }: { maintenant?: Date }) {
       {site && <p className="text-xs text-tertiary" data-statut={site.statut_script}>{LIBELLE_STATUT[site.statut_script]} · mode {site.mode === "essentiel" ? "essentiel" : "avancé"}</p>}
       <div className="ml-auto flex gap-2">
         <button type="button" onClick={exporter} disabled={charge || serie.length === 0} className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm disabled:opacity-50">Exporter en CSV</button>
+        <Link to="/analytics/qualite" className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm">Qualité de collecte</Link>
         <Link to="/analytics/reglages" className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm">Sites et installation</Link>
       </div>
     </div>
@@ -195,7 +196,7 @@ export function VueAnalytics({ maintenant }: { maintenant?: Date }) {
       </div>}
     </Section>
 
-    <Section titre="Qualité de la collecte" aside={<span className="text-xs text-tertiary">Ce qui a été écarté, et pourquoi</span>}>
+    <Section titre="Qualité de la collecte" aside={<Link to="/analytics/qualite" className="text-xs text-tertiary underline">Voir le détail et quoi corriger</Link>}>
       {rejets.length === 0 ? <p className="text-sm text-muted-foreground">Aucun envoi écarté sur cette période.</p>
         : <ul className="grid gap-2 text-sm">{rejets.map((r) => <li key={r.motif} className="flex justify-between gap-4 border-t border-border pt-2 first:border-t-0 first:pt-0"><span>{r.libelle}</span><span className="num">{nombre(r.nombre)}</span></li>)}</ul>}
     </Section>

@@ -28,6 +28,7 @@ import { Route as TendersRouteImport } from './routes/tenders'
 import { Route as TrainingRouteImport } from './routes/training'
 import { Route as VenturesRouteImport } from './routes/ventures'
 import { Route as VisibilityRouteImport } from './routes/visibility'
+import { Route as AnalyticsQualiteRouteImport } from './routes/analytics_.qualite'
 import { Route as AnalyticsReglagesRouteImport } from './routes/analytics_.reglages'
 import { Route as MoneyLookupIndexRouteImport } from './routes/money-lookup.index'
 import { Route as MoneyLookupOngletRouteImport } from './routes/money-lookup.$onglet'
@@ -132,6 +133,11 @@ const VisibilityRoute = VisibilityRouteImport.update({
   path: '/visibility',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AnalyticsQualiteRoute = AnalyticsQualiteRouteImport.update({
+  id: '/analytics_/qualite',
+  path: '/analytics/qualite',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AnalyticsReglagesRoute = AnalyticsReglagesRouteImport.update({
   id: '/analytics_/reglages',
   path: '/analytics/reglages',
@@ -193,6 +199,7 @@ export interface FileRoutesByFullPath {
   '/training': typeof TrainingRoute
   '/ventures': typeof VenturesRoute
   '/visibility': typeof VisibilityRouteWithChildren
+  '/analytics/qualite': typeof AnalyticsQualiteRoute
   '/analytics/reglages': typeof AnalyticsReglagesRoute
   '/money-lookup/$onglet': typeof MoneyLookupOngletRoute
   '/personnel/$module': typeof PersonnelModuleRoute
@@ -220,6 +227,7 @@ export interface FileRoutesByTo {
   '/tenders': typeof TendersRoute
   '/training': typeof TrainingRoute
   '/ventures': typeof VenturesRoute
+  '/analytics/qualite': typeof AnalyticsQualiteRoute
   '/analytics/reglages': typeof AnalyticsReglagesRoute
   '/money-lookup/$onglet': typeof MoneyLookupOngletRoute
   '/personnel/$module': typeof PersonnelModuleRoute
@@ -250,6 +258,7 @@ export interface FileRoutesById {
   '/training': typeof TrainingRoute
   '/ventures': typeof VenturesRoute
   '/visibility': typeof VisibilityRouteWithChildren
+  '/analytics_/qualite': typeof AnalyticsQualiteRoute
   '/analytics_/reglages': typeof AnalyticsReglagesRoute
   '/money-lookup/$onglet': typeof MoneyLookupOngletRoute
   '/personnel/$module': typeof PersonnelModuleRoute
@@ -281,6 +290,7 @@ export interface FileRouteTypes {
     | '/training'
     | '/ventures'
     | '/visibility'
+    | '/analytics/qualite'
     | '/analytics/reglages'
     | '/money-lookup/$onglet'
     | '/personnel/$module'
@@ -308,6 +318,7 @@ export interface FileRouteTypes {
     | '/tenders'
     | '/training'
     | '/ventures'
+    | '/analytics/qualite'
     | '/analytics/reglages'
     | '/money-lookup/$onglet'
     | '/personnel/$module'
@@ -337,6 +348,7 @@ export interface FileRouteTypes {
     | '/training'
     | '/ventures'
     | '/visibility'
+    | '/analytics_/qualite'
     | '/analytics_/reglages'
     | '/money-lookup/$onglet'
     | '/personnel/$module'
@@ -367,6 +379,7 @@ export interface RootRouteChildren {
   TrainingRoute: typeof TrainingRoute
   VenturesRoute: typeof VenturesRoute
   VisibilityRoute: typeof VisibilityRouteWithChildren
+  AnalyticsQualiteRoute: typeof AnalyticsQualiteRoute
   AnalyticsReglagesRoute: typeof AnalyticsReglagesRoute
   PersonnelModuleRoute: typeof PersonnelModuleRoute
   SitesSlugRoute: typeof SitesSlugRoute
@@ -507,6 +520,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VisibilityRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/analytics_/qualite': {
+      id: '/analytics_/qualite'
+      path: '/analytics/qualite'
+      fullPath: '/analytics/qualite'
+      preLoaderRoute: typeof AnalyticsQualiteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/analytics_/reglages': {
       id: '/analytics_/reglages'
       path: '/analytics/reglages'
@@ -616,6 +636,7 @@ const rootRouteChildren: RootRouteChildren = {
   TrainingRoute: TrainingRoute,
   VenturesRoute: VenturesRoute,
   VisibilityRoute: VisibilityRouteWithChildren,
+  AnalyticsQualiteRoute: AnalyticsQualiteRoute,
   AnalyticsReglagesRoute: AnalyticsReglagesRoute,
   PersonnelModuleRoute: PersonnelModuleRoute,
   SitesSlugRoute: SitesSlugRoute,
