@@ -41,6 +41,7 @@ Date : 28 novembre 2026. **Proposé, non appliqué** : la migration `infra/analy
 | `ana_filtrer_v1(site, du, au, filtres, usage)` | `disponible`, `raison`, `visites`, `pages_vues`, `rebonds`, `duree_s`, `couvert_du`, `couvert_au`, `partiel` | Non |
 | `ana_collecte_v1(site)` | `ouverte`, `raison` | Non |
 | `ana_etat_collecte_v1(site)` | `statut_script`, `dernier_evenement_le`, `collecte_ouverte`, `raison_fermeture`, `acceptes_aujourdhui`, `acceptes_7j`, `refuses_aujourdhui`, `refuses_7j`, `arrondi`, `dernier_calcul_le`, `jours_en_attente`, `attente_depuis`, `calcul_en_erreur`, `quota_utilise`, `quota_mensuel`, `quota_atteint`, `plafond_minute`, `jours_mesures_30j`, `premier_jour_mesure` | Non |
+| `ana_portefeuille_v1(du, au, organisation)` | `site_id`, `organisation_id`, `organisation`, `domaine`, `mode`, `visites`, `pages_vues`, `visiteurs_quotidiens_cumules`, `etat`, `arrondi`, `jours_mesures`, `jours_periode`, `visites_avant`, `etat_avant`, `statut_script`, `dernier_evenement_le`, `collecte_ouverte`, `raison_fermeture`, `acceptes_7j`, `refuses_7j`, `dernier_calcul_le`, `jours_en_attente`, `attente_depuis`, `calcul_en_erreur`, `quota_utilise`, `quota_mensuel`, `quota_atteint` | Non |
 | `ana_qualite_v1(site, du, au)` | Événements refusés : `jour`, `motif`, `nombre` | Non |
 | `ana_alertes_v1()` | Alertes ouvertes des sites de l'appelant : `site_id`, `type`, `detail`, `ouverte_le` | Non |
 | `ana_temps_reel_v1(site, usage)` | Cinq dernières minutes : `visiteurs_actifs`, `pages_vues`, `depuis` | Non |
@@ -109,3 +110,11 @@ Le contrat de lecture est décrit au format OpenAPI 3.1 dans `analytics-lecture.
 `ana_etat_collecte_v1` rend en une ligne ce que l'écran « Qualité de collecte » affiche : installation, dernier événement, envois acceptés et écartés (aujourd'hui et sur 7 jours, au fuseau du site), fraîcheur du calcul, quota du mois, limite par minute, couverture des 30 derniers jours. Uniquement des compteurs et des dates. En mode essentiel, les envois acceptés sont arrondis et `arrondi` vaut vrai. Un site inaccessible à l'appelant lève la même erreur qu'un site inexistant.
 
 L'écran en tire un verdict par des règles fixes : collecte fermée, quota atteint, aucun événement reçu, site muet (à corriger) ; calcul en erreur, calcul en retard de plus de trente minutes, plus de la moitié des envois écartés sur au moins vingt envois, quota utilisé à 80 % ou plus (à regarder) ; sinon la mesure fonctionne.
+
+Dans `ana_etat_collecte_v1`, `quota_utilise` est arrondi comme les envois acceptés quand le site est en mode essentiel.
+
+## Portefeuille multisite
+
+`ana_portefeuille_v1` rend une ligne par site accessible à l'appelant (toutes ses organisations, ou une seule si `organisation` est donné) : la synthèse du site sur la période, les visites de la période précédente de même durée, et l'état de sa collecte. Chaque valeur est exactement celle que rendent `ana_synthese_v1` et `ana_etat_collecte_v1` pour ce site : mêmes seuils, mêmes arrondis, mêmes états. Période limitée à 366 jours. Une organisation dont l'appelant n'est pas membre ne rend aucune ligne.
+
+Le service ne rend aucun total entre sites. L'interface additionne les visites et les pages vues des seuls sites dont la valeur est rendue, marque le total comme approché si l'une d'elles est arrondie, et compte à part les sites non mesurés et ceux dont l'effectif est insuffisant. Elle n'additionne jamais de visiteurs : un visiteur n'est relié ni d'un jour à l'autre, ni d'un site à l'autre.

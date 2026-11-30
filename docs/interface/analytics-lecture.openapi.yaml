@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: OIA Analytics — contrat de lecture
-  version: 1.1.0
+  version: 1.2.0
   description: 'Lecture seule des statistiques d''audience. Chaque appel est fait au nom d''un utilisateur connecté : il ne
     voit que les sites des organisations dont il est membre. Les valeurs trop faibles ne sont jamais restituées ; l''état
     de chaque valeur dit s''il s''agit d''une absence de mesure, d''un zéro, d''une valeur arrondie ou exacte. Ce document
@@ -964,6 +964,118 @@ paths:
                       - string
                       - 'null'
                       format: date
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+  /rpc/ana_portefeuille_v1:
+    post:
+      operationId: ana_portefeuille_v1
+      summary: 'Portefeuille : une ligne par site accessible (synthèse, période précédente, état de collecte). Aucun total
+        entre sites.'
+      tags:
+      - Lecture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_du
+              - p_au
+              properties:
+                p_du:
+                  type: string
+                  format: date
+                p_au:
+                  type: string
+                  format: date
+                  description: 366 jours au plus.
+                p_organisation:
+                  type:
+                  - string
+                  - 'null'
+                  description: Limite à une organisation dont l'appelant est membre.
+      responses:
+        '200':
+          description: Une ligne par site.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    site_id:
+                      type: &id002
+                      - string
+                      - 'null'
+                    organisation_id:
+                      type: *id002
+                    organisation:
+                      type: *id002
+                    domaine:
+                      type: *id002
+                    mode:
+                      type: *id002
+                    visites:
+                      type: &id003
+                      - integer
+                      - 'null'
+                    pages_vues:
+                      type: *id003
+                    visiteurs_quotidiens_cumules:
+                      type: *id003
+                      description: Par site. Ne s'additionne pas entre sites.
+                    etat:
+                      $ref: '#/components/schemas/Etat'
+                    arrondi:
+                      type: &id004
+                      - boolean
+                      - 'null'
+                    jours_mesures:
+                      type: *id003
+                    jours_periode:
+                      type: *id003
+                    visites_avant:
+                      type: *id003
+                    etat_avant:
+                      $ref: '#/components/schemas/Etat'
+                    statut_script:
+                      type: *id002
+                    dernier_evenement_le:
+                      type: &id005
+                      - string
+                      - 'null'
+                      format: date-time
+                    collecte_ouverte:
+                      type: *id004
+                    raison_fermeture:
+                      type: *id002
+                    acceptes_7j:
+                      type: *id003
+                    refuses_7j:
+                      type: *id003
+                    dernier_calcul_le:
+                      type: *id005
+                      format: date-time
+                    jours_en_attente:
+                      type: *id003
+                    attente_depuis:
+                      type: *id005
+                      format: date-time
+                    calcul_en_erreur:
+                      type: *id004
+                    quota_utilise:
+                      type: *id003
+                    quota_mensuel:
+                      type: *id003
+                    quota_atteint:
+                      type: *id004
         '400':
           $ref: '#/components/responses/Refus'
         '401':

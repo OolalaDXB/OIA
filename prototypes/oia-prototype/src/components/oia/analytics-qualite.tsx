@@ -74,6 +74,7 @@ export function VueQualiteCollecte({ maintenant = new Date() }: { maintenant?: D
         </select></label>
       <div className="ml-auto flex flex-wrap gap-2">
         <Link to="/analytics" className={lien}>Statistiques</Link>
+        <Link to="/analytics/portefeuille" className={lien}>Portefeuille</Link>
         <Link to="/analytics/reglages" className={lien}>Sites et installation</Link>
       </div>
     </div>

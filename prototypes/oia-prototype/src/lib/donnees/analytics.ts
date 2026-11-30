@@ -262,7 +262,8 @@ const MINUTE = 60_000;
  * Lit l'état d'un site et rend les constats, du plus grave au moins grave. Le premier est le verdict.
  * Règles simples et explicables, sans seuil caché : chaque constat dit ce qui est observé et quoi faire.
  */
-export function diagnostiquer(e: EtatCollecteSite, maintenant: Date = new Date()): Constat[] {
+export type EtatPourDiagnostic = Pick<EtatCollecteSite, "statut_script" | "dernier_evenement_le" | "collecte_ouverte" | "raison_fermeture" | "acceptes_7j" | "refuses_7j" | "arrondi" | "jours_en_attente" | "attente_depuis" | "calcul_en_erreur" | "quota_utilise" | "quota_mensuel" | "quota_atteint">;
+export function diagnostiquer(e: EtatPourDiagnostic, maintenant: Date = new Date()): Constat[] {
   const c: Constat[] = [];
   const depuis = (i: string | null) => i ? maintenant.getTime() - new Date(i).getTime() : null;
   if (!e.collecte_ouverte) c.push({ code: "collecte_fermee", niveau: "bloquant", titre: "La collecte est fermée", detail: e.raison_fermeture ?? "Les événements envoyés ne sont pas enregistrés.", action: "Demander l'ouverture de la collecte pour cette organisation." });
@@ -318,3 +319,68 @@ export const etatCollecteDemo = (maintenant: Date = new Date()): EtatCollecteSit
 });
 /** Libellé court de l'installation, pour une tuile. */
 export const LIBELLE_INSTALLATION: Record<SiteAnalytics["statut_script"], string> = { en_attente: "En attente", verifie: "Détectée", muet: "Muette" };
+
+// ---------------------------------------------------------------- portefeuille multisite
+/** Une ligne par site accessible (contrat ana_portefeuille_v1) : sa synthèse, celle de la période précédente, l'état de sa collecte. */
+export type LignePortefeuille = EtatPourDiagnostic & {
+  site_id: string; organisation_id: string; organisation: string; domaine: string | null; mode: "essentiel" | "avance";
+  visites: number | null; pages_vues: number | null; visiteurs_quotidiens_cumules: number | null; etat: Etat; jours_mesures: number; jours_periode: number;
+  visites_avant: number | null; etat_avant: Etat; dernier_calcul_le: string | null;
+};
+export const lirePortefeuille = (per: Periode, organisation: string | null = null, c: ClientRpc = defaut) =>
+  appeler<LignePortefeuille[]>("ana_portefeuille_v1", { p_du: per.du, p_au: per.au, p_organisation: organisation }, c);
+
+export type SitePortefeuille = LignePortefeuille & { verdict: Constat; constats: Constat[]; evolution: number | null; partAcceptes: number | null };
+export type ResumePortefeuille = {
+  sites: SitePortefeuille[]; aTraiter: SitePortefeuille[];
+  /** Somme des visites et des pages vues des sites dont la valeur est rendue. Jamais de somme de visiteurs. */
+  visites: number | null; pagesVues: number | null;
+  /** Vrai si au moins une valeur additionnée est arrondie : le total l'est aussi. */
+  approche: boolean;
+  comptes: { total: number; rendus: number; insuffisants: number; nonMesures: number; sansVisite: number };
+};
+const RANG: Record<Niveau, number> = { bloquant: 0, verifier: 1, conforme: 2 };
+/**
+ * Lit le portefeuille : verdict de chaque site, sites à traiter (les plus graves d'abord), et totaux.
+ * Un total ne porte que sur les sites dont la valeur est rendue ; les autres sont comptés à part,
+ * pour ne jamais faire passer une absence de mesure ou un effectif masqué pour un zéro.
+ */
+export function resumerPortefeuille(lignes: LignePortefeuille[], maintenant: Date = new Date()): ResumePortefeuille {
+  const sites = lignes.map((l): SitePortefeuille => {
+    const constats = diagnostiquer(l, maintenant);
+    const envois = l.acceptes_7j + l.refuses_7j;
+    const comparable = (l.etat === "exact" || l.etat === "arrondi") && (l.etat_avant === "exact" || l.etat_avant === "arrondi");
+    return { ...l, constats, verdict: constats[0]!, evolution: comparable ? evolution(l.visites_avant, l.visites) : null, partAcceptes: envois > 0 ? l.acceptes_7j / envois : null };
+  });
+  const rendus = sites.filter((s) => (s.etat === "exact" || s.etat === "arrondi" || s.etat === "aucune") && s.visites !== null);
+  const somme = (cle: "visites" | "pages_vues") => rendus.length === 0 ? null : rendus.reduce((t, s) => t + (s[cle] ?? 0), 0);
+  return {
+    sites,
+    aTraiter: sites.filter((s) => s.verdict.niveau !== "conforme").sort((a, b) => RANG[a.verdict.niveau] - RANG[b.verdict.niveau] || (b.visites ?? -1) - (a.visites ?? -1) || a.site_id.localeCompare(b.site_id)),
+    visites: somme("visites"), pagesVues: somme("pages_vues"),
+    approche: rendus.some((s) => s.etat === "arrondi"),
+    comptes: { total: sites.length, rendus: rendus.length, insuffisants: sites.filter((s) => s.etat === "insuffisant").length, nonMesures: sites.filter((s) => s.etat === "non_mesure").length, sansVisite: sites.filter((s) => s.etat === "aucune").length },
+  };
+}
+export type TriPortefeuille = "urgence" | "visites" | "evolution" | "nom";
+export function trierPortefeuille(sites: SitePortefeuille[], tri: TriPortefeuille): SitePortefeuille[] {
+  const nom = (s: SitePortefeuille) => s.domaine ?? s.site_id;
+  const fin = (v: number | null) => v === null ? Number.NEGATIVE_INFINITY : v;   // valeurs absentes toujours en dernier
+  return [...sites].sort((a, b) =>
+    tri === "urgence" ? RANG[a.verdict.niveau] - RANG[b.verdict.niveau] || fin(b.visites) - fin(a.visites) || nom(a).localeCompare(nom(b))
+    : tri === "visites" ? fin(b.visites) - fin(a.visites) || nom(a).localeCompare(nom(b))
+    : tri === "evolution" ? fin(b.evolution) - fin(a.evolution) || nom(a).localeCompare(nom(b))
+    : nom(a).localeCompare(nom(b)));
+}
+/** Démonstration : cinq sites fictifs, dont un muet, un en retard de calcul et un sans mesure. */
+export function portefeuilleDemo(maintenant: Date = new Date(), jours = 30): LignePortefeuille[] {
+  const il = (minutes: number) => new Date(maintenant.getTime() - minutes * 60_000).toISOString();
+  const base = { organisation_id: "atelier", organisation: "Atelier Ardoise", mode: "avance" as const, arrondi: false, collecte_ouverte: true, raison_fermeture: null, jours_en_attente: 0, attente_depuis: null, calcul_en_erreur: false, quota_utilise: 41200, quota_mensuel: 100000, quota_atteint: false, jours_periode: jours, jours_mesures: jours, etat: "exact" as Etat, etat_avant: "exact" as Etat, statut_script: "verifie" as const, dernier_calcul_le: il(3) };
+  return [
+    { ...base, site_id: "studio-ardoise", domaine: "studio-ardoise.exemple", visites: 18420, pages_vues: 41260, visiteurs_quotidiens_cumules: 15840, visites_avant: 16900, dernier_evenement_le: il(1), acceptes_7j: 12960, refuses_7j: 798 },
+    { ...base, site_id: "boutique-ardoise", domaine: "boutique.studio-ardoise.exemple", visites: 6210, pages_vues: 19870, visiteurs_quotidiens_cumules: 5120, visites_avant: 7480, dernier_evenement_le: il(2), acceptes_7j: 5210, refuses_7j: 240 },
+    { ...base, site_id: "journal-ardoise", domaine: "journal.studio-ardoise.exemple", mode: "essentiel", arrondi: true, etat: "arrondi", etat_avant: "arrondi", visites: 2340, pages_vues: 3110, visiteurs_quotidiens_cumules: 2100, visites_avant: 1980, dernier_evenement_le: il(6), acceptes_7j: 610, refuses_7j: 30, jours_en_attente: 1, attente_depuis: il(95) },
+    { ...base, site_id: "evenements-ardoise", domaine: "evenements.studio-ardoise.exemple", statut_script: "muet", visites: 410, pages_vues: 890, visiteurs_quotidiens_cumules: 380, visites_avant: 1240, jours_mesures: 9, dernier_evenement_le: il(60 * 24 * 6), acceptes_7j: 0, refuses_7j: 0 },
+    { ...base, site_id: "carnet-ardoise", domaine: "carnet.studio-ardoise.exemple", statut_script: "en_attente", etat: "non_mesure", etat_avant: "non_mesure", visites: null, pages_vues: null, visiteurs_quotidiens_cumules: null, visites_avant: null, jours_mesures: 0, dernier_evenement_le: null, dernier_calcul_le: null, acceptes_7j: 0, refuses_7j: 0 },
+  ];
+}
