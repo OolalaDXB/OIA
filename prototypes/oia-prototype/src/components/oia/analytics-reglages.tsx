@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Section } from "@/components/oia/ui";
 import { useOiaAuth } from "@/lib/oia-auth";
 import {
-  ajouterSite, AnalyticsIndisponible, creerOrganisation, DOMAINE_COLLECTE, extraitScript, FUSEAUX, ilYA, LIBELLE_ALERTE, LIBELLE_OFFRE, LIBELLE_STATUT, lireAlertes, lireOrganisations,
+  ajouterSite, AnalyticsIndisponible, creerOrganisation, DOMAINE_COLLECTE, extraitScript, FUSEAUX, ilYA, LIBELLE_ALERTE, LIBELLE_OFFRE, LIBELLE_STATUT, lireAlertes, lireCollecte, lireOrganisations,
   lireSites, nombre, normaliserAdresse, peutAdministrer, reglerSite, sitesDemo, type Reglages, type SiteAnalytics,
 } from "@/lib/donnees/analytics";
 
@@ -27,6 +27,7 @@ function Script({ site }: { site: SiteAnalytics }) {
 function FicheSite({ site, connecte, maintenant, apres }: { site: SiteAnalytics; connecte: boolean; maintenant: Date; apres: () => void }) {
   const [erreur, setErreur] = useState<string | null>(null);
   const [encours, setEncours] = useState(false);
+  const collecteQ = useQuery({ queryKey: ["analytics-collecte", site.site_id], queryFn: () => lireCollecte(site.site_id), enabled: connecte, retry: false, refetchOnWindowFocus: false });
   const regler = async (r: Reglages) => {
     if (!connecte) return;
     setEncours(true); setErreur(null);
@@ -50,6 +51,7 @@ function FicheSite({ site, connecte, maintenant, apres }: { site: SiteAnalytics;
         <p>{site.statut_script === "en_attente" ? "En attente du premier événement. Ouvrez une page du site dans un navigateur ordinaire, puis vérifiez."
           : site.statut_script === "muet" ? "Le script a déjà remonté des données, mais le site n'émet plus." : "Le script remonte des données."}
           {" "}Dernier événement reçu : <span className="num">{ilYA(site.dernier_evenement_le, maintenant)}</span>.</p>
+        {collecteQ.data && !collecteQ.data.ouverte && <p className="text-warn" data-collecte-fermee>{collecteQ.data.raison} Les événements envoyés ne sont pas enregistrés.</p>}
         {site.quota_atteint && <p className="text-warn" data-quota>Quota mensuel atteint : la collecte est suspendue jusqu'au mois prochain.</p>}
         <div className="flex flex-wrap gap-2"><button type="button" className={bouton} onClick={apres} disabled={!connecte}>Vérifier maintenant</button>
           <Link to="/analytics" className={bouton}>Étape 4 · Voir les statistiques</Link></div>

@@ -191,6 +191,7 @@ export function VueAnalytics({ maintenant }: { maintenant?: Date }) {
           : filtreQ.isLoading ? <p className="text-muted-foreground">Chargement…</p>
           : filtreQ.data && !filtreQ.data.disponible ? <p className="text-muted-foreground" data-indisponible>{filtreQ.data.raison === "effectif trop faible" ? "Effectif trop faible : ce croisement n'est pas affiché, pour ne pas isoler quelques visiteurs." : filtreQ.data.raison}</p>
           : filtreQ.data ? <p><span className="num">≈ {nombre(filtreQ.data.visites)}</span> visites · <span className="num">≈ {nombre(filtreQ.data.pages_vues)}</span> pages vues <span className="text-xs text-tertiary">(valeurs arrondies)</span></p> : null}
+        {connecte && filtreQ.data?.partiel && filtreQ.data.couvert_du && filtreQ.data.couvert_au && <p className="mt-1 text-xs text-tertiary" data-couverture>Période partiellement mesurée : calculé du {dj(filtreQ.data.couvert_du)} au {dj(filtreQ.data.couvert_au)}.</p>}
       </div>}
     </Section>
 

@@ -177,7 +177,9 @@ export function versCsv(serie: JourSerie[], ventilations: Partial<Record<Dimensi
 // ---------------------------------------------------------------- temps réel, objectifs, filtres, alertes
 export type TempsReel = { visiteurs_actifs: number | null; pages_vues: number | null; depuis: string };
 export type Objectif = { objectif_id: number; nom: string; type: "evenement" | "page"; cible: string; conversions: number | null; visites: number | null; taux: number | null };
-export type ResultatFiltre = { disponible: boolean; raison: string | null; visites: number | null; pages_vues: number | null; rebonds: number | null; duree_s: number | null };
+export type ResultatFiltre = { disponible: boolean; raison: string | null; visites: number | null; pages_vues: number | null; rebonds: number | null; duree_s: number | null; couvert_du?: string | null; couvert_au?: string | null; partiel?: boolean | null };
+export type EtatCollecte = { ouverte: boolean; raison: string | null };
+export const lireCollecte = async (site: string, c: ClientRpc = defaut) => (await appeler<EtatCollecte[]>("ana_collecte_v1", { p_site: site }, c))[0] ?? null;
 export type Alerte = { site_id: string; type: string; detail: string; ouverte_le: string };
 export type CleFiltre = "referent_hote" | "pays" | "appareil" | "page_entree";
 export const FILTRES: { cle: CleFiltre; label: string; dimension: Dimension }[] = [

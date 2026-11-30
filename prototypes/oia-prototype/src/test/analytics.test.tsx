@@ -211,6 +211,12 @@ describe("analytics : restitution, comparaison et export", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Valeur du filtre" }), { target: { value: "IS" } });
     expect(container.querySelector("[data-indisponible]")).toHaveTextContent("Effectif trop faible");
     expect(contexte.cles.filter((k) => k[0] === "analytics-filtre").pop()).toEqual(["analytics-filtre", "user-1", "site-a", "2026-10-29", "2026-11-27", "pays", "IS"]);
+    cleanup(); contexte.cles = [];
+    poser({ "analytics-ventilations": { data: { referent: [], page: [], page_entree: [], pays: [vent("FR", 40)], appareil: [] } }, "analytics-filtre": { data: { disponible: true, raison: null, visites: 25, pages_vues: 30, rebonds: 10, duree_s: 100, couvert_du: "2026-11-20", couvert_au: "2026-11-27", partiel: true } } });
+    const v2 = render(<VueAnalytics maintenant={MAINTENANT} />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Critère du filtre" }), { target: { value: "pays" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Valeur du filtre" }), { target: { value: "FR" } });
+    expect(v2.container.querySelector("[data-couverture]")).toHaveTextContent("Période partiellement mesurée : calculé du 20 nov. au 27 nov.");
   });
 });
 
@@ -245,7 +251,7 @@ describe("analytics : sites et installation", () => {
     expect([ilYA(null, m), ilYA("2026-11-28T09:59:30Z", m), ilYA("2026-11-28T09:40:00Z", m), ilYA("2026-11-28T04:00:00Z", m), ilYA("2026-11-25T10:00:00Z", m)]).toEqual(["jamais", "à l'instant", "il y a 20 min", "il y a 6 h", "il y a 3 j"]);
   });
   it("écran : script à copier, statut, dernier événement, alertes et quota", () => {
-    contexte.reponses = { "analytics-sites": { data: [site({ statut_script: "en_attente", mode: "essentiel", fuseau: "Europe/Paris" }), site({ site_id: "site-b", domaines: ["exemple-b.test"], statut_script: "muet", dernier_evenement_le: "2026-11-27T10:00:00Z", quota_atteint: true })] }, "analytics-alertes": { data: [{ site_id: "site-b", type: "site_muet", detail: "Aucun événement depuis 24 h", ouverte_le: "2026-11-28T09:00:00Z" }] }, "plateforme-organisations": { data: [ORG] } };
+    contexte.reponses = { "analytics-sites": { data: [site({ statut_script: "en_attente", mode: "essentiel", fuseau: "Europe/Paris" }), site({ site_id: "site-b", domaines: ["exemple-b.test"], statut_script: "muet", dernier_evenement_le: "2026-11-27T10:00:00Z", quota_atteint: true })] }, "analytics-alertes": { data: [{ site_id: "site-b", type: "site_muet", detail: "Aucun événement depuis 24 h", ouverte_le: "2026-11-28T09:00:00Z" }] }, "plateforme-organisations": { data: [ORG] }, "analytics-collecte": { data: { ouverte: false, raison: "La collecte n'est pas encore ouverte pour cette organisation." } } };
     const { container } = render(<VueReglagesAnalytics maintenant={MAINTENANT} />);
     expect(container.querySelectorAll("[data-script]")).toHaveLength(2);
     expect(container.querySelector("[data-script]")).toHaveTextContent('data-site="cle"');
@@ -253,6 +259,7 @@ describe("analytics : sites et installation", () => {
     expect(container.querySelector("[data-verification]")).toHaveTextContent("En attente du premier événement");
     expect(container.querySelector('[data-alerte="site_muet"]')).toHaveTextContent("Le site n'émet plus");
     expect(container.querySelector("[data-quota]")).toHaveTextContent("Quota mensuel atteint");
+    expect(container.querySelector("[data-collecte-fermee]")).toHaveTextContent("La collecte n'est pas encore ouverte pour cette organisation.");
     expect(container.textContent).toContain("Dernier événement reçu : il y a 24 h");
   });
   it("écran : une adresse invalide est refusée avant tout appel", () => {
