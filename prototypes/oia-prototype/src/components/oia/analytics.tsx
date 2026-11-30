@@ -19,7 +19,7 @@ const dj = (j: string) => jourCourt.format(new Date(`${j}T00:00:00Z`));
 
 export const MENTION_MASQUE = "Un effectif masqué n'est jamais présenté comme zéro : « — » signale un effectif trop faible pour être affiché, « ≈ » une valeur arrondie.";
 
-function Tuile({ titre, valeur, note, etat, evol }: { titre: string; valeur: string; note?: string; etat?: Etat; evol?: number | null }) {
+function Tuile({ titre, valeur, note, etat, evol }: { titre: string; valeur: string; note?: string | undefined; etat?: Etat | undefined; evol?: number | null | undefined }) {
   return <div className="card min-w-0 p-4" data-etat={etat}><p className="text-xs text-muted-foreground">{titre}</p><p className="num mt-2 text-2xl">{valeur}</p>
     {etat && LIBELLE_ETAT[etat] && <p className="mt-1 text-xs text-tertiary">{LIBELLE_ETAT[etat]}</p>}
     {evol !== undefined && <p className={`num mt-1 text-xs ${evol === null ? "text-tertiary" : "text-muted-foreground"}`} data-evolution>{texteEvolution(evol)}<span className="text-tertiary"> · période précédente</span></p>}

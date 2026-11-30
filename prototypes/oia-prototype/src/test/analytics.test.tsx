@@ -1,8 +1,11 @@
+import type React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MENTION_ARRONDI, MENTION_PLANCHER, VueAnalytics } from "@/components/oia/analytics";
+import { MENTION_COLLECTE, VueReglagesAnalytics } from "@/components/oia/analytics-reglages";
 import {
-  AnalyticsIndisponible, duree, lireSites, lireSynthese, nombre, NON_MESURABLE, parMoteur, parts, periode, pourcent, rejetsParMotif,
+  afficher, ajouterSite, AnalyticsIndisponible, duree, evolution, extraitScript, ilYA, lireSites, lireSynthese, nombre, NON_MESURABLE, normaliserAdresse, parMoteur, parts, periode,
+  periodePrecedente, pourcent, reglerSite, rejetsParMotif, texteEvolution, versCsv,
   type ClientRpc, type JourSerie, type LigneIa, type LigneVentilation, type SiteAnalytics, type Synthese,
 } from "@/lib/donnees/analytics";
 
@@ -17,6 +20,7 @@ vi.mock("@tanstack/react-query", () => ({
   },
 }));
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
+vi.mock("@tanstack/react-router", () => ({ Link: ({ to, children, className }: { to: string; children: React.ReactNode; className?: string }) => <a href={to} className={className}>{children}</a> }));
 
 const MAINTENANT = new Date("2026-11-28T10:00:00Z");
 const site = (o: Partial<SiteAnalytics> = {}): SiteAnalytics => ({ site_id: "site-a", domaines: ["exemple-a.test"], mode: "avance", statut_script: "verifie", dernier_evenement_le: null, bascule_le: null, cle_publique: "cle", ...o });
@@ -156,5 +160,109 @@ describe("analytics : écran", () => {
     render(<VueAnalytics maintenant={MAINTENANT} />);
     expect(screen.getByRole("combobox", { name: "Site" })).toHaveValue("studio-ardoise");
     expect(screen.getByText("ChatGPT")).toBeInTheDocument();
+  });
+});
+
+describe("analytics : restitution, comparaison et export", () => {
+  it("zéro constaté, effectif masqué, valeur arrondie et mesure absente sont quatre affichages distincts", () => {
+    expect([afficher(0, "aucune"), afficher(null, "insuffisant"), afficher(120, "arrondi"), afficher(null, "non_mesure"), afficher(1500, "exact")])
+      .toEqual(["0", "—", "≈ 120", NON_MESURABLE, nombre(1500)]);
+    expect(afficher(0, "insuffisant")).toBe("—");            // un effectif masqué n'est jamais rendu comme zéro
+  });
+  it("la période précédente a la même durée et se termine la veille", () => {
+    expect(periodePrecedente({ du: "2026-11-21", au: "2026-11-27" })).toEqual({ du: "2026-11-14", au: "2026-11-20" });
+    expect(periodePrecedente({ du: "2026-03-01", au: "2026-03-01" })).toEqual({ du: "2026-02-28", au: "2026-02-28" });
+  });
+  it("l'évolution n'est pas calculée sur une valeur absente, masquée ou nulle", () => {
+    expect(evolution(100, 118)).toBeCloseTo(0.18);
+    expect([evolution(null, 10), evolution(10, null), evolution(0, 10)]).toEqual([null, null, null]);
+    expect([texteEvolution(0.182), texteEvolution(-0.05), texteEvolution(null)]).toEqual(["+18,2 %", "-5 %", "Évolution non mesurable"]);
+  });
+  it("l'export CSV reprend ce qui est affiché et neutralise les formules de tableur", () => {
+    const csv = versCsv([{ ...jour("2026-11-27", 60), etat: "exact" }, { ...jour("2026-11-26", null), etat: "insuffisant" }], { page: [vent("=HYPERLINK(\"http://x\")", 5), vent("/tarifs, promo", 7), vent("+33612345678", 1), vent("@cmd", 1)] });
+    const lignes = csv.trim().split("\n");
+    expect(lignes[0]).toBe("section,cle,visiteurs,visites,pages_vues,etat,provenance");
+    expect(lignes[1]).toBe("jour,2026-11-27,60,60,60,exact,oia_analytics");
+    expect(lignes[2]).toBe("jour,2026-11-26,,,,insuffisant,oia_analytics");
+    expect(lignes[3]).toBe("page,\"'=HYPERLINK(\"\"http://x\"\")\",5,5,5,,");
+    expect(lignes[4]).toBe("page,\"/tarifs, promo\",7,7,7,,");
+    expect(lignes[5]!.startsWith("page,'+33612345678")).toBe(true);
+    expect(lignes[6]!.startsWith("page,'@cmd")).toBe(true);
+    expect(lignes.slice(1).every((l) => !/^[^,]*,[=+@-]/.test(l) || l.startsWith("jour,"))).toBe(true);
+  });
+  it("tuiles : l'état vient du moteur ; un effectif insuffisant s'affiche « — », jamais 0", () => {
+    poser({ "analytics-sites": { data: [site({ mode: "essentiel" })] }, "analytics-synthese": { data: synthese({ visites: null, visiteurs_quotidiens_cumules: null, pages_vues: null, taux_rebond: null, duree_moyenne_s: null, arrondi: true, etat: "insuffisant" }) } });
+    const { container } = render(<VueAnalytics maintenant={MAINTENANT} />);
+    expect(container.querySelector('[data-etat="insuffisant"]')).toHaveTextContent("—");
+    expect(container.querySelector('[data-etat="insuffisant"]')).toHaveTextContent("Effectif insuffisant pour être affiché");
+    expect([...container.querySelectorAll(".card .num.text-2xl")].map((e) => e.textContent)).toEqual(["—", "—", "—", "—", "—"]);
+  });
+  it("tuiles : valeur arrondie précédée de « ≈ », et évolution par rapport à la période précédente", () => {
+    poser({ "analytics-synthese": { data: synthese({ visites: 120, arrondi: true, etat: "arrondi" }) }, "analytics-synthese-avant": { data: synthese({ visites: 100 }) } });
+    const { container } = render(<VueAnalytics maintenant={MAINTENANT} />);
+    expect(container.querySelector('[data-etat="arrondi"]')).toHaveTextContent("≈ 120");
+    expect(container.querySelector('[data-etat="arrondi"] [data-evolution]')).toHaveTextContent("+20 %");
+    expect(contexte.cles.find((k) => k[0] === "analytics-synthese-avant")).toEqual(["analytics-synthese-avant", "user-1", "site-a", "2026-09-29", "2026-10-28"]);
+  });
+  it("filtre croisé : un effectif trop faible est dit, sans chiffre", () => {
+    poser({ "analytics-ventilations": { data: { referent: [], page: [], page_entree: [], pays: [vent("FR", 40), vent("IS", 5)], appareil: [] } }, "analytics-filtre": { data: { disponible: false, raison: "effectif trop faible", visites: null, pages_vues: null, rebonds: null, duree_s: null } } });
+    const { container } = render(<VueAnalytics maintenant={MAINTENANT} />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Critère du filtre" }), { target: { value: "pays" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Valeur du filtre" }), { target: { value: "IS" } });
+    expect(container.querySelector("[data-indisponible]")).toHaveTextContent("Effectif trop faible");
+    expect(contexte.cles.filter((k) => k[0] === "analytics-filtre").pop()).toEqual(["analytics-filtre", "user-1", "site-a", "2026-10-29", "2026-11-27", "pays", "IS"]);
+  });
+});
+
+describe("analytics : sites et installation", () => {
+  it("le script suit le mode et les options du site", () => {
+    const base = { cle_publique: "cle123", mode: "essentiel" as const };
+    expect(extraitScript(base, "collecte.test")).toBe('<script defer src="https://collecte.test/oia.js" data-site="cle123"></script>');
+    expect(extraitScript({ ...base, mode: "avance", consentement_requis: true }, "collecte.test")).toContain('data-mode="avance"');
+    expect(extraitScript({ ...base, mode: "avance", consentement_requis: false, signal_depart: true }, "collecte.test")).toBe('<script defer src="https://collecte.test/oia.js" data-site="cle123" data-mode="avance" data-consentement="non" data-depart="oui"></script>');
+    expect(extraitScript(base, null)).toContain("DOMAINE-DE-COLLECTE");
+  });
+  it("l'adresse saisie est ramenée à ce que le contrat accepte", () => {
+    expect([normaliserAdresse("Exemple.fr"), normaliserAdresse(" https://www.exemple.fr/page?x=1 "), normaliserAdresse("http://exemple.fr")]).toEqual(["https://exemple.fr", "https://www.exemple.fr", "https://exemple.fr"]);
+    expect([normaliserAdresse(""), normaliserAdresse("localhost"), normaliserAdresse("pas une adresse")]).toEqual([null, null, null]);
+  });
+  it("ajout et réglages passent par les fonctions de contrat", async () => {
+    const rpc = vi.fn(async () => ({ data: "exemple-fr", error: null }));
+    const c: ClientRpc = { rpc, from: () => ({ select: async () => ({ data: [], error: null }) }) };
+    expect(await ajouterSite("https://exemple.fr", "Europe/Paris", c)).toBe("exemple-fr");
+    expect(rpc).toHaveBeenCalledWith("ana_ajouter_site_v1", { p_url: "https://exemple.fr", p_fuseau: "Europe/Paris" });
+    await reglerSite("exemple-fr", { mode: "avance" }, c);
+    expect(rpc).toHaveBeenLastCalledWith("ana_regler_site_v1", { p_site: "exemple-fr", p_mode: "avance", p_fuseau: null, p_domaines: null, p_consentement_requis: null, p_signal_depart: null, p_actif: null });
+  });
+  it("dernier événement : libellé relatif", () => {
+    const m = new Date("2026-11-28T10:00:00Z");
+    expect([ilYA(null, m), ilYA("2026-11-28T09:59:30Z", m), ilYA("2026-11-28T09:40:00Z", m), ilYA("2026-11-28T04:00:00Z", m), ilYA("2026-11-25T10:00:00Z", m)]).toEqual(["jamais", "à l'instant", "il y a 20 min", "il y a 6 h", "il y a 3 j"]);
+  });
+  it("écran : script à copier, statut, dernier événement, alertes et quota", () => {
+    contexte.reponses = { "analytics-sites": { data: [site({ statut_script: "en_attente", mode: "essentiel", fuseau: "Europe/Paris" }), site({ site_id: "site-b", domaines: ["exemple-b.test"], statut_script: "muet", dernier_evenement_le: "2026-11-27T10:00:00Z", quota_atteint: true })] }, "analytics-alertes": { data: [{ site_id: "site-b", type: "site_muet", detail: "Aucun événement depuis 24 h", ouverte_le: "2026-11-28T09:00:00Z" }] } };
+    const { container } = render(<VueReglagesAnalytics maintenant={MAINTENANT} />);
+    expect(container.querySelectorAll("[data-script]")).toHaveLength(2);
+    expect(container.querySelector("[data-script]")).toHaveTextContent('data-site="cle"');
+    expect(container.querySelector('[data-mention="collecte"]')).toHaveTextContent(MENTION_COLLECTE);
+    expect(container.querySelector("[data-verification]")).toHaveTextContent("En attente du premier événement");
+    expect(container.querySelector('[data-alerte="site_muet"]')).toHaveTextContent("Le site n'émet plus");
+    expect(container.querySelector("[data-quota]")).toHaveTextContent("Quota mensuel atteint");
+    expect(container.textContent).toContain("Dernier événement reçu : il y a 24 h");
+  });
+  it("écran : une adresse invalide est refusée avant tout appel", () => {
+    contexte.reponses = { "analytics-sites": { data: [] }, "analytics-alertes": { data: [] } };
+    render(<VueReglagesAnalytics maintenant={MAINTENANT} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Adresse du site" }), { target: { value: "pas une adresse" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter le site" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Adresse non reconnue");
+  });
+  it("écran : moteur absent de la base, message clair ; sans connexion, exemple fictif et formulaire inactif", () => {
+    contexte.reponses = { "analytics-sites": { error: new AnalyticsIndisponible("x") } };
+    render(<VueReglagesAnalytics maintenant={MAINTENANT} />);
+    expect(screen.getByText("OIA Analytics n'est pas encore en service")).toBeInTheDocument();
+    cleanup(); contexte.connecte = false; contexte.reponses = {};
+    render(<VueReglagesAnalytics maintenant={MAINTENANT} />);
+    expect(screen.getByRole("textbox", { name: "Adresse du site" })).toBeDisabled();
+    expect(screen.getByText(/exemple fictif/)).toBeInTheDocument();
   });
 });

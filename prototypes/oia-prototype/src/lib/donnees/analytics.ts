@@ -164,7 +164,8 @@ export function evolution(avant: number | null | undefined, apres: number | null
 }
 export const texteEvolution = (e: number | null) => e === null ? "Évolution non mesurable" : `${e > 0 ? "+" : ""}${(e * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %`;
 
-const champ = (v: unknown) => { const t = v === null || v === undefined ? "" : String(v); return /[",;\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+/** Une cellule commençant par = + - @ (ou une tabulation) serait lue comme une formule par un tableur : on la neutralise. */
+const champ = (v: unknown) => { const brut = v === null || v === undefined ? "" : String(v); const t = typeof v === "string" && /^[=+\-@\t\r]/.test(brut) ? `'${brut}` : brut; return /[",;\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
 /** Export CSV de ce qui est affiché : les valeurs déjà arrondies ou masquées, jamais plus. */
 export function versCsv(serie: JourSerie[], ventilations: Partial<Record<Dimension, LigneVentilation[]>>): string {
   const l: string[] = ["section,cle,visiteurs,visites,pages_vues,etat,provenance"];
@@ -208,7 +209,7 @@ export function normaliserAdresse(saisie: string): string | null {
   } catch { return null; }
 }
 /** Domaine du collecteur : fixé au déploiement. Tant qu'il ne l'est pas, le script n'est pas utilisable. */
-export const DOMAINE_COLLECTE: string | null = (import.meta.env?.VITE_OIA_COLLECTE as string | undefined) || null;
+export const DOMAINE_COLLECTE: string | null = (import.meta.env?.["VITE_OIA_COLLECTE"] as string | undefined) || null;
 export function extraitScript(site: Pick<SiteAnalytics, "cle_publique" | "mode" | "consentement_requis" | "signal_depart">, collecte: string | null = DOMAINE_COLLECTE): string {
   const attrs = [`data-site="${site.cle_publique}"`];
   if (site.mode === "avance") { attrs.push('data-mode="avance"'); if (site.consentement_requis === false) attrs.push('data-consentement="non"'); }

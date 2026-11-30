@@ -28,6 +28,7 @@ import { Route as TendersRouteImport } from './routes/tenders'
 import { Route as TrainingRouteImport } from './routes/training'
 import { Route as VenturesRouteImport } from './routes/ventures'
 import { Route as VisibilityRouteImport } from './routes/visibility'
+import { Route as AnalyticsReglagesRouteImport } from './routes/analytics_.reglages'
 import { Route as MoneyLookupIndexRouteImport } from './routes/money-lookup.index'
 import { Route as MoneyLookupOngletRouteImport } from './routes/money-lookup.$onglet'
 import { Route as PersonnelModuleRouteImport } from './routes/personnel/$module'
@@ -131,6 +132,11 @@ const VisibilityRoute = VisibilityRouteImport.update({
   path: '/visibility',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AnalyticsReglagesRoute = AnalyticsReglagesRouteImport.update({
+  id: '/analytics_/reglages',
+  path: '/analytics/reglages',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MoneyLookupIndexRoute = MoneyLookupIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -187,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/training': typeof TrainingRoute
   '/ventures': typeof VenturesRoute
   '/visibility': typeof VisibilityRouteWithChildren
+  '/analytics/reglages': typeof AnalyticsReglagesRoute
   '/money-lookup/$onglet': typeof MoneyLookupOngletRoute
   '/personnel/$module': typeof PersonnelModuleRoute
   '/sites/$slug': typeof SitesSlugRoute
@@ -213,6 +220,7 @@ export interface FileRoutesByTo {
   '/tenders': typeof TendersRoute
   '/training': typeof TrainingRoute
   '/ventures': typeof VenturesRoute
+  '/analytics/reglages': typeof AnalyticsReglagesRoute
   '/money-lookup/$onglet': typeof MoneyLookupOngletRoute
   '/personnel/$module': typeof PersonnelModuleRoute
   '/sites/$slug': typeof SitesSlugRoute
@@ -242,6 +250,7 @@ export interface FileRoutesById {
   '/training': typeof TrainingRoute
   '/ventures': typeof VenturesRoute
   '/visibility': typeof VisibilityRouteWithChildren
+  '/analytics_/reglages': typeof AnalyticsReglagesRoute
   '/money-lookup/$onglet': typeof MoneyLookupOngletRoute
   '/personnel/$module': typeof PersonnelModuleRoute
   '/sites/$slug': typeof SitesSlugRoute
@@ -272,6 +281,7 @@ export interface FileRouteTypes {
     | '/training'
     | '/ventures'
     | '/visibility'
+    | '/analytics/reglages'
     | '/money-lookup/$onglet'
     | '/personnel/$module'
     | '/sites/$slug'
@@ -298,6 +308,7 @@ export interface FileRouteTypes {
     | '/tenders'
     | '/training'
     | '/ventures'
+    | '/analytics/reglages'
     | '/money-lookup/$onglet'
     | '/personnel/$module'
     | '/sites/$slug'
@@ -326,6 +337,7 @@ export interface FileRouteTypes {
     | '/training'
     | '/ventures'
     | '/visibility'
+    | '/analytics_/reglages'
     | '/money-lookup/$onglet'
     | '/personnel/$module'
     | '/sites/$slug'
@@ -355,6 +367,7 @@ export interface RootRouteChildren {
   TrainingRoute: typeof TrainingRoute
   VenturesRoute: typeof VenturesRoute
   VisibilityRoute: typeof VisibilityRouteWithChildren
+  AnalyticsReglagesRoute: typeof AnalyticsReglagesRoute
   PersonnelModuleRoute: typeof PersonnelModuleRoute
   SitesSlugRoute: typeof SitesSlugRoute
 }
@@ -494,6 +507,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VisibilityRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/analytics_/reglages': {
+      id: '/analytics_/reglages'
+      path: '/analytics/reglages'
+      fullPath: '/analytics/reglages'
+      preLoaderRoute: typeof AnalyticsReglagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/money-lookup/': {
       id: '/money-lookup/'
       path: '/'
@@ -596,6 +616,7 @@ const rootRouteChildren: RootRouteChildren = {
   TrainingRoute: TrainingRoute,
   VenturesRoute: VenturesRoute,
   VisibilityRoute: VisibilityRouteWithChildren,
+  AnalyticsReglagesRoute: AnalyticsReglagesRoute,
   PersonnelModuleRoute: PersonnelModuleRoute,
   SitesSlugRoute: SitesSlugRoute,
 }
