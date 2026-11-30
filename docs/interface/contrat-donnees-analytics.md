@@ -118,3 +118,8 @@ Dans `ana_etat_collecte_v1`, `quota_utilise` est arrondi comme les envois accept
 `ana_portefeuille_v1` rend une ligne par site accessible à l'appelant (toutes ses organisations, ou une seule si `organisation` est donné) : la synthèse du site sur la période, les visites de la période précédente de même durée, et l'état de sa collecte. Chaque valeur est exactement celle que rendent `ana_synthese_v1` et `ana_etat_collecte_v1` pour ce site : mêmes seuils, mêmes arrondis, mêmes états. Période limitée à 366 jours. Une organisation dont l'appelant n'est pas membre ne rend aucune ligne.
 
 Le service ne rend aucun total entre sites. L'interface additionne les visites et les pages vues des seuls sites dont la valeur est rendue, marque le total comme approché si l'une d'elles est arrondie, et compte à part les sites non mesurés et ceux dont l'effectif est insuffisant. Elle n'additionne jamais de visiteurs : un visiteur n'est relié ni d'un jour à l'autre, ni d'un site à l'autre.
+
+## Consommation et horodatages rendus
+
+- La consommation du mois (`quota_utilise`, `evenements_du_mois`) est arrondie, et bornée au quota, pour toute organisation ayant au moins un site en mode essentiel, quel que soit le site ou l'écran d'où elle est lue. Le décompte qui applique le quota et sert la facturation n'est pas exposé par ce contrat.
+- Pour un site en mode essentiel, `dernier_evenement_le`, `script_verifie_le`, `dernier_calcul_le` et `attente_depuis` sont rendus à l'heure près ; `attente_depuis` reste vide tant que l'attente a moins de trente minutes. L'interface écrit alors « dans l'heure » ou « il y a environ N h », jamais une précision à la minute.

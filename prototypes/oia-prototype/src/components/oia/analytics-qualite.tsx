@@ -87,8 +87,8 @@ export function VueQualiteCollecte({ maintenant = new Date() }: { maintenant?: D
 
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <Tuile nom="installation" titre="Installation" valeur={LIBELLE_INSTALLATION[etat.statut_script]} detail={etat.premier_jour_mesure ? `Première mesure le ${jourLong.format(new Date(`${etat.premier_jour_mesure}T00:00:00Z`))}` : LIBELLE_STATUT[etat.statut_script]} />
-      <Tuile nom="dernier-evenement" titre="Dernier événement accepté" valeur={ilYA(etat.dernier_evenement_le, maintenant)} detail={`${env}${nombre(etat.acceptes_aujourdhui)} acceptés aujourd'hui`} />
-      <Tuile nom="calcul" titre="Dernier calcul des statistiques" valeur={ilYA(etat.dernier_calcul_le, maintenant)} detail={etat.jours_en_attente > 0 ? `${etat.jours_en_attente} journée${etat.jours_en_attente > 1 ? "s" : ""} en attente de calcul` : "Rien en attente"} />
+      <Tuile nom="dernier-evenement" titre="Dernier événement accepté" valeur={ilYA(etat.dernier_evenement_le, maintenant, etat.arrondi)} detail={`${env}${nombre(etat.acceptes_aujourdhui)} acceptés aujourd'hui`} />
+      <Tuile nom="calcul" titre="Dernier calcul des statistiques" valeur={ilYA(etat.dernier_calcul_le, maintenant, etat.arrondi)} detail={etat.jours_en_attente > 0 ? `${etat.jours_en_attente} journée${etat.jours_en_attente > 1 ? "s" : ""} en attente de calcul` : "Rien en attente"} />
       <div className="card min-w-0 p-5" data-tuile="quota">
         <p className="text-xs text-muted-foreground">Quota du mois</p>
         <p className="mt-2 text-xl">{partQuota === null ? "—" : `${partQuota} %`}</p>
@@ -106,7 +106,7 @@ export function VueQualiteCollecte({ maintenant = new Date() }: { maintenant?: D
             <p data-acceptes><span className="num">{env}{nombre(etat.acceptes_7j)}</span> <span className="text-muted-foreground">acceptés ({partAcceptes} %)</span></p>
             <p data-refuses><span className="num">{nombre(etat.refuses_7j)}</span> <span className="text-muted-foreground">écartés</span></p>
           </div>
-          {etat.arrondi && <p className="mt-1 text-xs text-tertiary" data-arrondi>Site en mode essentiel : le nombre d'envois acceptés est arrondi à la dizaine.</p>}
+          {etat.arrondi && <p className="mt-1 text-xs text-tertiary" data-arrondi>Site en mode essentiel : le nombre d'envois acceptés est arrondi à la dizaine, et les heures sont données à l'heure près.</p>}
         </div>
         {rejets.length > 0 && <ul className="grid gap-3 text-sm" data-motifs>{rejets.map((r) => <li key={r.motif} data-motif={r.motif} className="grid gap-1 border-t border-border pt-3">
           <div className="flex justify-between gap-4"><span>{r.libelle}</span><span className="num">{nombre(r.nombre)}</span></div>

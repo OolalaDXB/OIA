@@ -33,7 +33,7 @@ function LigneSite({ s, maintenant, plusieursOrganisations }: { s: SitePortefeui
     <Cellule titre="Évolution" nom="evolution" droite><span className={`num ${s.evolution === null ? "text-tertiary" : hausse ? "text-ok" : s.evolution < 0 ? "text-warn" : ""}`}>{s.evolution === null ? "—" : texteEvolution(s.evolution)}</span></Cellule>
     <Cellule titre="Pages vues" nom="pages" droite><span className="num">{afficher(s.pages_vues, s.etat)}</span></Cellule>
     <Cellule titre="Envois acceptés (7 j)" nom="acceptes" droite><span className="num">{pourcent(s.partAcceptes)}</span></Cellule>
-    <Cellule titre="Dernier événement" nom="dernier" droite><span className="num">{ilYA(s.dernier_evenement_le, maintenant)}</span></Cellule>
+    <Cellule titre="Dernier événement" nom="dernier" droite><span className="num">{ilYA(s.dernier_evenement_le, maintenant, s.mode === "essentiel")}</span></Cellule>
   </li>;
 }
 

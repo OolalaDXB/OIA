@@ -232,9 +232,14 @@ export function extraitScript(site: Pick<SiteAnalytics, "cle_publique" | "mode" 
   return `<script defer src="https://${collecte ?? "DOMAINE-DE-COLLECTE"}/oia.js" ${attrs.join(" ")}></script>`;
 }
 export const FUSEAUX = ["Europe/Paris", "Europe/London", "Europe/Brussels", "Europe/Zurich", "Europe/Madrid", "Europe/Berlin", "America/New_York", "America/Los_Angeles", "America/Montreal", "Asia/Dubai", "Asia/Singapore", "Asia/Tokyo", "Australia/Sydney", "UTC"];
-export function ilYA(instant: string | null | undefined, maintenant: Date = new Date()): string {
+/**
+ * Temps écoulé, en clair. `aLHeure` : l'instant est connu à l'heure près seulement (site en mode
+ * essentiel) ; on ne prétend alors à aucune précision à la minute.
+ */
+export function ilYA(instant: string | null | undefined, maintenant: Date = new Date(), aLHeure = false): string {
   if (!instant) return "jamais";
   const s = Math.max(0, Math.round((maintenant.getTime() - new Date(instant).getTime()) / 1000));
+  if (aLHeure) return s < 3600 ? "dans l'heure" : s < 129_600 ? `il y a environ ${Math.round(s / 3600)} h` : `il y a ${Math.round(s / 86_400)} j`;
   if (s < 90) return "à l'instant";
   if (s < 5400) return `il y a ${Math.round(s / 60)} min`;
   if (s < 129_600) return `il y a ${Math.round(s / 3600)} h`;
@@ -269,14 +274,14 @@ export function diagnostiquer(e: EtatPourDiagnostic, maintenant: Date = new Date
   if (!e.collecte_ouverte) c.push({ code: "collecte_fermee", niveau: "bloquant", titre: "La collecte est fermée", detail: e.raison_fermeture ?? "Les événements envoyés ne sont pas enregistrés.", action: "Demander l'ouverture de la collecte pour cette organisation." });
   if (e.quota_atteint) c.push({ code: "quota_atteint", niveau: "bloquant", titre: "Quota mensuel atteint", detail: "Les événements ne sont plus enregistrés jusqu'au mois prochain.", action: "Passer à une offre supérieure, ou attendre le début du mois." });
   if (e.statut_script === "en_attente") c.push({ code: "jamais_recu", niveau: "bloquant", titre: "Aucun événement reçu", detail: "Le script n'a encore rien envoyé pour ce site.", action: "Coller le script dans le <head> des pages, puis ouvrir une page dans un navigateur ordinaire." });
-  if (e.statut_script === "muet") c.push({ code: "muet", niveau: "bloquant", titre: "Le site n'émet plus", detail: `Dernier événement reçu ${ilYA(e.dernier_evenement_le, maintenant)}.`, action: "Vérifier que le script est toujours présent sur les pages et qu'aucun bloqueur de contenu du site ne l'écarte." });
+  if (e.statut_script === "muet") c.push({ code: "muet", niveau: "bloquant", titre: "Le site n'émet plus", detail: `Dernier événement reçu ${ilYA(e.dernier_evenement_le, maintenant, e.arrondi)}.`, action: "Vérifier que le script est toujours présent sur les pages et qu'aucun bloqueur de contenu du site ne l'écarte." });
   if (e.calcul_en_erreur) c.push({ code: "calcul_en_erreur", niveau: "verifier", titre: "Un calcul a échoué", detail: "Les statistiques d'au moins une journée n'ont pas pu être calculées ; une nouvelle tentative est programmée.", action: "Si le message persiste plus d'une heure, le signaler au support." });
   const attente = depuis(e.attente_depuis);
-  if (!e.calcul_en_erreur && e.jours_en_attente > 0 && attente !== null && attente > 30 * MINUTE) c.push({ code: "calcul_en_retard", niveau: "verifier", titre: "Statistiques en retard", detail: `Des événements reçus ${ilYA(e.attente_depuis, maintenant)} ne sont pas encore dans les statistiques.`, action: "Le calcul passe toutes les cinq minutes. Si le retard dure, le signaler au support." });
+  if (!e.calcul_en_erreur && e.jours_en_attente > 0 && attente !== null && attente > 30 * MINUTE) c.push({ code: "calcul_en_retard", niveau: "verifier", titre: "Statistiques en retard", detail: `Des événements reçus ${ilYA(e.attente_depuis, maintenant, e.arrondi)} ne sont pas encore dans les statistiques.`, action: "Le calcul passe toutes les cinq minutes. Si le retard dure, le signaler au support." });
   const total = e.acceptes_7j + e.refuses_7j;
   if (total >= 20 && e.refuses_7j / total > 0.5) c.push({ code: "beaucoup_de_refus", niveau: "verifier", titre: "Plus de la moitié des envois sont écartés", detail: `${e.refuses_7j.toLocaleString("fr-FR")} envois écartés sur 7 jours, pour ${e.arrondi ? "environ " : ""}${e.acceptes_7j.toLocaleString("fr-FR")} acceptés.`, action: "Regarder les motifs ci-dessous : chacun indique quoi corriger." });
   if (e.quota_mensuel && !e.quota_atteint && e.quota_utilise / e.quota_mensuel >= 0.8) c.push({ code: "quota_proche", niveau: "verifier", titre: "Quota mensuel bientôt atteint", detail: `${Math.round((e.quota_utilise / e.quota_mensuel) * 100)} % du quota du mois est utilisé.`, action: "Prévoir une offre supérieure avant la fin du mois." });
-  if (c.length === 0) c.push({ code: "tout_va_bien", niveau: "conforme", titre: "La mesure fonctionne", detail: `Dernier événement reçu ${ilYA(e.dernier_evenement_le, maintenant)}.`, action: null });
+  if (c.length === 0) c.push({ code: "tout_va_bien", niveau: "conforme", titre: "La mesure fonctionne", detail: `Dernier événement reçu ${ilYA(e.dernier_evenement_le, maintenant, e.arrondi)}.`, action: null });
   const ordre: Niveau[] = ["bloquant", "verifier", "conforme"];
   return c.sort((a, b) => ordre.indexOf(a.niveau) - ordre.indexOf(b.niveau));
 }

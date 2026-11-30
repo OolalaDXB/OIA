@@ -56,6 +56,11 @@ describe("qualité de collecte : diagnostic", () => {
     expect(codes({ quota_utilise: 8000 })).toEqual(["verifier:quota_proche"]);
     expect(codes({ quota_mensuel: null })).toEqual(["conforme:tout_va_bien"]);
   });
+  it("temps écoulé : à la minute en mode avancé, à l'heure près en mode essentiel", async () => {
+    const { ilYA } = await import("@/lib/donnees/analytics");
+    expect([ilYA("2026-11-30T11:58:00Z", M), ilYA("2026-11-30T11:00:00Z", M), ilYA("2026-11-30T09:00:00Z", M)]).toEqual(["il y a 2 min", "il y a 60 min", "il y a 3 h"]);
+    expect([ilYA("2026-11-30T11:58:00Z", M, true), ilYA("2026-11-30T11:00:00Z", M, true), ilYA("2026-11-30T09:00:00Z", M, true), ilYA("2026-11-25T09:00:00Z", M, true), ilYA(null, M, true)]).toEqual(["dans l'heure", "il y a environ 1 h", "il y a environ 3 h", "il y a 5 j", "jamais"]);
+  });
   it("le plus grave vient en premier", () => {
     expect(codes({ quota_utilise: 9000, statut_script: "muet", calcul_en_erreur: true })).toEqual(["bloquant:muet", "verifier:calcul_en_erreur", "verifier:quota_proche"]);
   });
@@ -132,6 +137,11 @@ describe("qualité de collecte : écran", () => {
     const a = render(<VueQualiteCollecte maintenant={M} />);
     expect(a.container.querySelector("[data-acceptes]")).toHaveTextContent("≈ 900 acceptés");
     expect(a.container.querySelector("[data-arrondi]")).toHaveTextContent("arrondi à la dizaine");
+    // Heures à l'heure près : aucune précision à la minute n'est affichée pour un site en mode essentiel.
+    expect(a.container.querySelector('[data-tuile="dernier-evenement"]')).toHaveTextContent("dans l'heure");
+    expect(a.container.querySelector('[data-tuile="calcul"]')).toHaveTextContent("dans l'heure");
+    expect(a.container.querySelector("[data-verdict]")).toHaveTextContent("Dernier événement reçu dans l'heure.");
+    expect(a.container).not.toHaveTextContent(/il y a \d+ min/);
     cleanup();
     poser({ "analytics-etat-collecte": { data: etat({ acceptes_7j: 0, refuses_7j: 0, acceptes_aujourdhui: 0, refuses_aujourdhui: 0, statut_script: "en_attente", dernier_evenement_le: null }) } });
     const b = render(<VueQualiteCollecte maintenant={M} />);
