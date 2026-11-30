@@ -32,6 +32,18 @@ function poser(r: Record<string, Reponse>) { contexte.reponses = { "analytics-si
 afterEach(() => { cleanup(); contexte.connecte = true; contexte.reponses = {}; contexte.cles = []; });
 
 describe("analytics : calculs de présentation", () => {
+  it("courbe lissée : passe par chaque point, sans jamais dépasser les valeurs voisines", async () => {
+    const { lisser, plafondRond } = await import("@/components/oia/analytics");
+    const d = lisser([{ x: 0, y: 100 }, { x: 100, y: 20 }, { x: 200, y: 20 }, { x: 300, y: 80 }]);
+    expect(d.startsWith("M0.0,100.0C")).toBe(true);
+    expect((d.match(/C/g) ?? [])).toHaveLength(3);
+    for (const fin of ["100.0,20.0", "200.0,20.0", "300.0,80.0"]) expect(d).toContain(` ${fin}`);
+    const ys = [...d.matchAll(/,(-?[\d.]+)/g)].map((m) => Number(m[1]));
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(20);   // aucun creux inventé sous la plus petite valeur
+    expect(Math.max(...ys)).toBeLessThanOrEqual(100);
+    expect(lisser([])).toBe(""); expect(lisser([{ x: 5, y: 7 }])).toBe("M5.0,7.0");
+    expect([3, 9, 187, 240, 456, 5272, 80000].map(plafondRond)).toEqual([4, 10, 200, 400, 500, 8000, 80000]);
+  });
   it("la période couvre les n derniers jours complets, hier compris", () => {
     expect(periode(7, MAINTENANT)).toEqual({ du: "2026-11-21", au: "2026-11-27" });
     expect(periode(30, new Date("2026-03-01T00:30:00Z"))).toEqual({ du: "2026-01-30", au: "2026-02-28" });
@@ -128,6 +140,7 @@ describe("analytics : écran", () => {
     poser({ "analytics-serie": { data: [jour("2026-11-24", 30, "plausible_csv"), jour("2026-11-25", 35, "plausible_csv"), jour("2026-11-26", 40), jour("2026-11-27", 60)] } });
     const { container } = render(<VueAnalytics maintenant={MAINTENANT} />);
     expect([...container.querySelectorAll("path[data-provenance]")].map((p) => p.getAttribute("data-provenance"))).toEqual(["plausible_csv", "oia_analytics"]);
+    expect(container.querySelectorAll("path[data-aire]")).toHaveLength(1);   // surface sous la mesure d'OIA seulement, pas sous l'historique importé
     expect(screen.getByText(/historique importé de Plausible/)).toBeInTheDocument();
   });
   it("ventilations et qualité de collecte : libellés en clair", () => {
@@ -195,7 +208,7 @@ describe("analytics : restitution, comparaison et export", () => {
     const { container } = render(<VueAnalytics maintenant={MAINTENANT} />);
     expect(container.querySelector('[data-etat="insuffisant"]')).toHaveTextContent("—");
     expect(container.querySelector('[data-etat="insuffisant"]')).toHaveTextContent("Effectif insuffisant pour être affiché");
-    expect([...container.querySelectorAll(".card .num.text-2xl")].map((e) => e.textContent)).toEqual(["—", "—", "—", "—", "—"]);
+    expect([...container.querySelectorAll(".card [data-valeur]")].map((e) => e.textContent)).toEqual(["—", "—", "—", "—", "—"]);
   });
   it("tuiles : valeur arrondie précédée de « ≈ », et évolution par rapport à la période précédente", () => {
     poser({ "analytics-synthese": { data: synthese({ visites: 120, arrondi: true, etat: "arrondi" }) }, "analytics-synthese-avant": { data: synthese({ visites: 100 }) } });

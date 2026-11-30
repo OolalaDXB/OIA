@@ -416,11 +416,17 @@ export function resumerAnomalies(lignes: LigneAnomalie[]): ResumeAnomalies {
   for (const l of lignes) if (!l.juge && l.motif_non_juge) motifs.set(l.motif_non_juge, (motifs.get(l.motif_non_juge) ?? 0) + 1);
   return { anomalies, juges: lignes.filter((l) => l.juge).length, total: lignes.length, nonJuges: [...motifs].map(([motif, nombre]) => ({ motif, nombre })).sort((a, b) => b.nombre - a.nombre) };
 }
-/** Démonstration : une période ordinaire avec un pic et un creux. */
+/** Démonstration : facteur appliqué à deux journées de la période, un pic et un creux. */
+const ecartDemo = (i: number, n: number) => i === n - 5 ? 1.9 : i === n - 12 ? 0.4 : 1;
+/** Démonstration : la série ordinaire, avec ce pic et ce creux, pour que la courbe et la liste racontent la même chose. */
+export function serieDemoAvecEcarts(per: Periode): JourSerie[] {
+  return serieDemo(per).map((j, i, tous) => { const f = ecartDemo(i, tous.length); const v = Math.round((j.visites ?? 0) * f);
+    return f === 1 ? j : { ...j, visites: v, visiteurs: Math.round(v * 0.86), pages_vues: Math.round(v * 2.1), rebonds: Math.round(v * 0.48), duree_s: v * 74 }; });
+}
 export function anomaliesDemo(per: Periode): LigneAnomalie[] {
-  return serieDemo(per).map((j, i, tous) => {
-    const pic = i === tous.length - 5, creux = i === tous.length - 12; const ref = j.visites ?? 0;
-    const visites = pic ? Math.round(ref * 1.9) : creux ? Math.round(ref * 0.4) : ref;
-    return { jour: j.jour, visites, reference: ref, ecart: ref ? (visites - ref) / ref : null, sens: pic ? "hausse" : creux ? "baisse" : null, seuil: Math.round(ref * 0.3), jours_reference: 8, juge: true, motif_non_juge: null, arrondi: false };
+  const ordinaire = serieDemo(per), reelle = serieDemoAvecEcarts(per);
+  return reelle.map((j, i) => {
+    const f = ecartDemo(i, reelle.length), ref = ordinaire[i]!.visites ?? 0, visites = j.visites ?? 0;
+    return { jour: j.jour, visites, reference: ref, ecart: ref ? (visites - ref) / ref : null, sens: f > 1 ? "hausse" : f < 1 ? "baisse" : null, seuil: Math.round(ref * 0.3), jours_reference: 8, juge: true, motif_non_juge: null, arrondi: false };
   });
 }

@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "@fontsource-variable/manrope";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -69,7 +70,7 @@
   --color-shyrka-night: var(--shyrka-night);
   --color-shyrka-light: var(--shyrka-light);
   --shadow-card: var(--shadow-card);
-  --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-sans: "Manrope Variable", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type React from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Section } from "@/components/oia/ui";
@@ -6,7 +7,7 @@ import { BarreColoree, couleursGraphique } from "@/components/oia/graphiques";
 import { useOiaAuth } from "@/lib/oia-auth";
 import { SectionAnomalies } from "@/components/oia/analytics-anomalies";
 import {
-  afficher, aHistoriqueImporte, AnalyticsIndisponible, duree, evolution, FILTRES, LIBELLE_CLE, LIBELLE_ETAT, LIBELLE_PREUVE, LIBELLE_STATUT, lireFiltre, lireObjectifs, lireQualite,
+  afficher, aHistoriqueImporte, anomaliesDemo, lireAnomalies, resumerAnomalies, serieDemoAvecEcarts, AnalyticsIndisponible, duree, evolution, FILTRES, LIBELLE_CLE, LIBELLE_ETAT, LIBELLE_PREUVE, LIBELLE_STATUT, lireFiltre, lireObjectifs, lireQualite,
   lireSerie, lireSites, lireSynthese, lireTempsReel, lireTraficIa, lireVentilation, nombre, objectifsDemo, parMoteur, parts, pays, periode, periodePrecedente, PERIODES, pourcent,
   qualiteDemo, rejetsParMotif, serieDemo, sitesDemo, syntheseDemo, tempsReelDemo, texteEvolution, traficIaDemo, ventilationsDemo, versCsv,
   type CleFiltre, type Dimension, type Etat, type JourSerie, type LigneVentilation, type Periode,
@@ -16,39 +17,89 @@ export const MENTION_PLANCHER = "Ce trafic est un plancher : une partie des visi
 export const MENTION_ARRONDI = "Site en mode essentiel : toutes les valeurs sont arrondies à la dizaine, et les lignes de moins de 10 ne sont pas affichées.";
 export const MENTION_CUMUL = "Somme des visiteurs de chaque jour : une personne revenue trois jours compte trois fois.";
 const jourCourt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+const jourLong = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const dj = (j: string) => jourCourt.format(new Date(`${j}T00:00:00Z`));
 
 export const MENTION_MASQUE = "Un effectif masqué n'est jamais présenté comme zéro : « — » signale un effectif trop faible pour être affiché, « ≈ » une valeur arrondie.";
 
 function Tuile({ titre, valeur, note, etat, evol }: { titre: string; valeur: string; note?: string | undefined; etat?: Etat | undefined; evol?: number | null | undefined }) {
-  return <div className="card min-w-0 p-4" data-etat={etat}><p className="text-xs text-muted-foreground">{titre}</p><p className="num mt-2 text-2xl">{valeur}</p>
+  return <div className="card min-w-0 p-4" data-etat={etat}><p className="text-xs text-muted-foreground">{titre}</p><p className="mt-2 text-3xl font-semibold tracking-tight" data-valeur>{valeur}</p>
     {etat && LIBELLE_ETAT[etat] && <p className="mt-1 text-xs text-tertiary">{LIBELLE_ETAT[etat]}</p>}
-    {evol !== undefined && <p className={`num mt-1 text-xs ${evol === null ? "text-tertiary" : "text-muted-foreground"}`} data-evolution>{texteEvolution(evol)}<span className="text-tertiary"> · période précédente</span></p>}
+    {evol !== undefined && <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" data-evolution>
+      <span className={`num inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ${evol === null || evol === 0 ? "bg-muted text-tertiary" : evol > 0 ? "bg-ok/15 text-ok" : "bg-warn/15 text-warn"}`}>{evol !== null && evol !== 0 && <span aria-hidden>{evol > 0 ? "▲" : "▼"}</span>}{texteEvolution(evol)}</span>
+      <span className="text-tertiary">période précédente</span></p>}
     {note && <p className="mt-2 text-xs text-tertiary">{note}</p>}</div>;
 }
 
-export function CourbeVisites({ serie, precedente = [] }: { serie: JourSerie[]; precedente?: JourSerie[] }) {
+/** Courbe lissée passant par tous les points, sans jamais dépasser les valeurs (interpolation monotone). */
+export function lisser(p: { x: number; y: number }[]): string {
+  if (p.length === 0) return "";
+  if (p.length === 1) return `M${p[0]!.x.toFixed(1)},${p[0]!.y.toFixed(1)}`;
+  const n = p.length, dx: number[] = [], pente: number[] = [], t: number[] = new Array(n).fill(0);
+  for (let i = 0; i < n - 1; i++) { dx.push(p[i + 1]!.x - p[i]!.x); pente.push((p[i + 1]!.y - p[i]!.y) / (dx[i] || 1)); }
+  t[0] = pente[0]!; t[n - 1] = pente[n - 2]!;
+  for (let i = 1; i < n - 1; i++) t[i] = pente[i - 1]! * pente[i]! <= 0 ? 0 : (pente[i - 1]! + pente[i]!) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (pente[i] === 0) { t[i] = 0; t[i + 1] = 0; continue; }
+    const a = t[i]! / pente[i]!, b = t[i + 1]! / pente[i]!, h = Math.hypot(a, b);
+    if (h > 3) { t[i] = (3 * a / h) * pente[i]!; t[i + 1] = (3 * b / h) * pente[i]!; }
+  }
+  let d = `M${p[0]!.x.toFixed(1)},${p[0]!.y.toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) d += `C${(p[i]!.x + dx[i]! / 3).toFixed(1)},${(p[i]!.y + (t[i]! * dx[i]!) / 3).toFixed(1)} ${(p[i + 1]!.x - dx[i]! / 3).toFixed(1)},${(p[i + 1]!.y - (t[i + 1]! * dx[i]!) / 3).toFixed(1)} ${p[i + 1]!.x.toFixed(1)},${p[i + 1]!.y.toFixed(1)}`;
+  return d;
+}
+/** Graduation ronde juste au-dessus du maximum, pour trois lignes de repère lisibles. */
+export function plafondRond(max: number): number {
+  if (max <= 4) return 4;
+  const pas = 10 ** Math.floor(Math.log10(max)), m = max / pas;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 4 ? 4 : m <= 5 ? 5 : m <= 8 ? 8 : 10) * pas;
+}
+
+export function CourbeVisites({ serie, precedente = [], signales = [] }: { serie: JourSerie[]; precedente?: JourSerie[]; signales?: string[] }) {
+  const [survol, setSurvol] = useState<number | null>(null);
   const pts = serie.filter((j) => j.visites !== null);
   const avant = precedente.filter((j) => j.visites !== null);
   if (pts.length < 2) return <p className="text-sm text-muted-foreground">Pas assez de jours mesurés pour tracer une courbe.</p>;
-  const L = 600, H = 120, P = 6, max = Math.max(...pts.map((j) => j.visites as number), ...avant.map((j) => j.visites as number), 1);
-  const dAvant = avant.length > 1 ? avant.map((j, i) => `${i ? "L" : "M"}${(P + (i / (avant.length - 1)) * (L - 2 * P)).toFixed(1)},${(H - P - ((j.visites as number) / max) * (H - 2 * P)).toFixed(1)}`).join("") : "";
-  const x = (i: number) => P + (i / (pts.length - 1)) * (L - 2 * P), y = (n: number) => H - P - (n / max) * (H - 2 * P);
+  const L = 600, H = 200, haut = plafondRond(Math.max(...pts.map((j) => j.visites as number), ...avant.map((j) => j.visites as number), 1));
+  const x = (i: number, n: number) => (i / (n - 1)) * L, y = (v: number) => H - (v / haut) * H;
+  const dAvant = avant.length > 1 ? lisser(avant.map((j, i) => ({ x: x(i, avant.length), y: y(j.visites as number) }))) : "";
   // Un tracé par provenance : l'historique importé ne se confond jamais avec la mesure d'OIA.
-  const traces: { provenance: string; d: string }[] = [];
+  const traces: { provenance: string; points: { x: number; y: number }[] }[] = [];
   pts.forEach((j, i) => {
-    const dernier = traces[traces.length - 1];
-    if (!dernier || dernier.provenance !== j.provenance) traces.push({ provenance: j.provenance, d: `M${x(i).toFixed(1)},${y(j.visites as number).toFixed(1)}` });
-    else dernier.d += `L${x(i).toFixed(1)},${y(j.visites as number).toFixed(1)}`;
+    const point = { x: x(i, pts.length), y: y(j.visites as number) }, dernier = traces[traces.length - 1];
+    if (!dernier || dernier.provenance !== j.provenance) traces.push({ provenance: j.provenance, points: dernier ? [dernier.points[dernier.points.length - 1]!, point] : [point] });
+    else dernier.points.push(point);
   });
+  const pointe = survol === null ? null : pts[survol]!;
+  const avantPointe = survol === null ? null : avant[Math.round((survol / (pts.length - 1)) * (avant.length - 1))] ?? null;
+  const viser = (e: React.PointerEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); if (r.width > 0) setSurvol(Math.max(0, Math.min(pts.length - 1, Math.round(((e.clientX - r.left) / r.width) * (pts.length - 1))))); };
   return <figure>
-    <svg viewBox={`0 0 ${L} ${H}`} preserveAspectRatio="none" className="h-32 w-full" role="img" aria-label={`Visites par jour, du ${dj(pts[0]!.jour)} au ${dj(pts[pts.length - 1]!.jour)}. Maximum : ${max.toLocaleString("fr-FR")}.`}>
-      {dAvant && <path d={dAvant} fill="none" data-serie="precedente" className="stroke-muted-foreground" strokeWidth={1.5} strokeDasharray="2 4" opacity={0.6} vectorEffect="non-scaling-stroke" />}
-      {traces.map((t, i) => <path key={i} d={t.d} fill="none" data-provenance={t.provenance} className={t.provenance === "plausible_csv" ? "stroke-chart-3" : "stroke-chart-1"} strokeWidth={2} strokeDasharray={t.provenance === "plausible_csv" ? "5 4" : undefined} vectorEffect="non-scaling-stroke" />)}
-    </svg>
-    <figcaption className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-tertiary"><span>{dj(pts[0]!.jour)}</span>
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
+      <div className="flex h-56 flex-col justify-between text-right text-[11px] leading-none text-tertiary" aria-hidden>{[haut, haut / 2, 0].map((v) => <span key={v} className="num">{v.toLocaleString("fr-FR")}</span>)}</div>
+      <div className="relative h-56 touch-pan-y" onPointerMove={viser} onPointerDown={viser} onPointerLeave={() => setSurvol(null)} data-courbe>
+        <svg viewBox={`0 0 ${L} ${H}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" role="img" aria-label={`Visites par jour, du ${dj(pts[0]!.jour)} au ${dj(pts[pts.length - 1]!.jour)}. Maximum : ${Math.max(...pts.map((j) => j.visites as number)).toLocaleString("fr-FR")}.`}>
+          <defs><linearGradient id="oia-aire" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart-1)" stopOpacity="0.22" /><stop offset="100%" stopColor="var(--chart-1)" stopOpacity="0" /></linearGradient></defs>
+          {[0, H / 2, H].map((g) => <line key={g} x1={0} x2={L} y1={g} y2={g} className="stroke-border" strokeWidth={1} strokeDasharray={g === H ? undefined : "3 5"} vectorEffect="non-scaling-stroke" />)}
+          {traces.filter((t) => t.provenance !== "plausible_csv" && t.points.length > 1).map((t, i) => <path key={`a${i}`} d={`${lisser(t.points)}L${t.points[t.points.length - 1]!.x.toFixed(1)},${H}L${t.points[0]!.x.toFixed(1)},${H}Z`} fill="url(#oia-aire)" stroke="none" data-aire />)}
+          {dAvant && <path d={dAvant} fill="none" data-serie="precedente" className="stroke-muted-foreground" strokeWidth={1.5} strokeDasharray="2 5" strokeLinecap="round" opacity={0.55} vectorEffect="non-scaling-stroke" />}
+          {traces.map((t, i) => <path key={i} d={lisser(t.points)} fill="none" data-provenance={t.provenance} className={t.provenance === "plausible_csv" ? "stroke-chart-3" : "stroke-chart-1"} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={t.provenance === "plausible_csv" ? "5 4" : undefined} vectorEffect="non-scaling-stroke" />)}
+        </svg>
+        {pts.map((j, i) => signales.includes(j.jour) ? <span key={j.jour} data-signale={j.jour} aria-hidden className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-warn" style={{ left: `${(i / (pts.length - 1)) * 100}%`, top: `${(1 - (j.visites as number) / haut) * 100}%` }} /> : null)}
+        {pointe && survol !== null && <>
+          <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-border" style={{ left: `${(survol / (pts.length - 1)) * 100}%` }} />
+          <span aria-hidden className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-chart-1" style={{ left: `${(survol / (pts.length - 1)) * 100}%`, top: `${(1 - (pointe.visites as number) / haut) * 100}%` }} />
+          <div role="status" data-infobulle className={`pointer-events-none absolute top-0 z-10 rounded-md border border-border bg-background px-3 py-2 text-xs shadow-sm ${survol > pts.length / 2 ? "-translate-x-full" : ""}`} style={{ left: `calc(${(survol / (pts.length - 1)) * 100}% + ${survol > pts.length / 2 ? "-10px" : "10px"})` }}>
+            <p className="text-tertiary">{jourLong.format(new Date(`${pointe.jour}T00:00:00Z`))}</p>
+            <p className="num mt-0.5 text-sm font-medium">{(pointe.visites as number).toLocaleString("fr-FR")} visites</p>
+            {avantPointe && <p className="num text-tertiary">{(avantPointe.visites as number).toLocaleString("fr-FR")} sur la période précédente</p>}
+            {signales.includes(pointe.jour) && <p className="mt-0.5 text-warn">Journée inhabituelle</p>}
+          </div></>}
+      </div>
+    </div>
+    <figcaption className="mt-3 flex flex-wrap justify-between gap-2 pl-10 text-xs text-tertiary"><span>{dj(pts[0]!.jour)}</span>
       {aHistoriqueImporte(serie) && <span><span className="text-chart-1">Trait plein</span> : mesuré par OIA Analytics · <span className="text-chart-3">pointillé</span> : historique importé de Plausible</span>}
       {dAvant && <span>Pointillé fin : période précédente</span>}
+      {signales.length > 0 && <span><span aria-hidden className="mr-1 inline-block size-2 rounded-full bg-warn" />Journée inhabituelle</span>}
       <span>{dj(pts[pts.length - 1]!.jour)}</span></figcaption>
   </figure>;
 }
@@ -87,6 +138,9 @@ export function VueAnalytics({ maintenant }: { maintenant?: Date }) {
   const syntheseQ = useQuery({ queryKey: ["analytics-synthese", ...cle], queryFn: () => lireSynthese(site!.site_id, per), ...actif });
   const serieQ = useQuery({ queryKey: ["analytics-serie", ...cle], queryFn: () => lireSerie(site!.site_id, per), ...actif });
   const iaQ = useQuery({ queryKey: ["analytics-ia", ...cle], queryFn: () => lireTraficIa(site!.site_id, per), ...actif });
+  // Même clé que la section « Journées inhabituelles » : une seule lecture, partagée, pour marquer ces journées sur la courbe.
+  const anomQ = useQuery({ queryKey: ["analytics-anomalies", auth.user?.id, site?.site_id ?? null, per.du, per.au], queryFn: () => lireAnomalies(site!.site_id, per), ...actif });
+  const signales = resumerAnomalies(connecte ? anomQ.data ?? [] : anomaliesDemo(per)).anomalies.map((a) => a.jour);
   const qualiteQ = useQuery({ queryKey: ["analytics-qualite", ...cle], queryFn: () => lireQualite(site!.site_id, per), ...actif });
   const ventQ = useQuery({ queryKey: ["analytics-ventilations", ...cle], queryFn: async () => Object.fromEntries(await Promise.all(VENTILATIONS.map(async (v) => [v.dimension, await lireVentilation(site!.site_id, per, v.dimension)]))) as Record<Dimension, LigneVentilation[]>, ...actif });
 
@@ -99,7 +153,7 @@ export function VueAnalytics({ maintenant }: { maintenant?: Date }) {
   const [filtre, setFiltre] = useState<{ cle: CleFiltre; valeur: string } | null>(null);
   const filtreQ = useQuery({ queryKey: ["analytics-filtre", ...cle, filtre?.cle ?? "", filtre?.valeur ?? ""], queryFn: () => lireFiltre(site!.site_id, per, { [filtre!.cle]: filtre!.valeur }), ...actif, enabled: actif.enabled && Boolean(filtre?.valeur) });
 
-  const demoSerie = serieDemo(per);
+  const demoSerie = serieDemoAvecEcarts(per);
   const serie = connecte ? serieQ.data ?? [] : demoSerie;
   const synthese = connecte ? syntheseQ.data ?? null : syntheseDemo(demoSerie);
   const ventilations = connecte ? ventQ.data : ventilationsDemo;
@@ -159,7 +213,7 @@ export function VueAnalytics({ maintenant }: { maintenant?: Date }) {
     <p className="text-xs text-tertiary" data-temps-reel>En ce moment (5 dernières minutes) : {reel ? <><span className="num">{reel.visiteurs_actifs === null ? "—" : nombre(reel.visiteurs_actifs)}</span> visiteurs · <span className="num">{reel.pages_vues === null ? "—" : nombre(reel.pages_vues)}</span> pages vues</> : "non mesurable"}</p>
 
     <Section titre="Visites par jour" aside={<span className="text-xs text-tertiary">{dj(per.du)} – {dj(per.au)} · {synthese?.jours_mesures ?? 0} jours mesurés</span>}>
-      {charge ? <p className="text-sm text-muted-foreground">Chargement…</p> : <CourbeVisites serie={serie} precedente={serieAvant} />}
+      {charge ? <p className="text-sm text-muted-foreground">Chargement…</p> : <CourbeVisites serie={serie} precedente={serieAvant} signales={signales} />}
     </Section>
 
     <SectionAnomalies site={site?.site_id ?? null} per={per} connecte={connecte} userId={auth.user?.id} />
