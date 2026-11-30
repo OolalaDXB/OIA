@@ -54,15 +54,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Navigateur pour les tests de bout en bout
-        run: |
-          npm install --global playwright@1
-          export NODE_PATH="$(npm root --global)"
-          echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
-          # Le navigateur est installé par la copie exacte de l'outil que les tests chargeront.
-          cd infra/analytics
-          PAQUET="$(node -e "console.log(require.resolve('playwright/package.json'))")"
-          echo "outil de navigateur chargé par les tests : $PAQUET ($(node -e "console.log(require('playwright/package.json').version)"))"
-          node "$(dirname "$PAQUET")/cli.js" install --with-deps chromium chromium-headless-shell
+        # Installé par la copie de l'outil que les tests chargent, résolue dans les mêmes conditions
+        # qu'eux (sous pnpm). Si cette copie est introuvable, l'étape échoue : rien n'est sauté.
+        run: >
+          pnpm --filter @oia/analytics-engine exec node -e
+          "const p=require.resolve('playwright/package.json');
+          console.log('outil de navigateur :', p, require('playwright/package.json').version);
+          require('child_process').execFileSync(process.execPath,[require('path').dirname(p)+'/cli.js','install','--with-deps','chromium','chromium-headless-shell'],{stdio:'inherit'})"
       - name: Compilation TypeScript
         run: pnpm --filter @oia/analytics-engine typecheck
       - name: Tests (unitaires, PostgreSQL, sécurité et isolation, navigateur, intégration)
