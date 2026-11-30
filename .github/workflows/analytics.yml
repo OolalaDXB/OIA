@@ -1,0 +1,91 @@
+name: Analytics
+
+# CI dédiée à OIA Analytics : moteur (PostgreSQL 16 et 17, navigateur, charge) et cockpit.
+# Aucun secret, aucune base distante : tout tourne sur des bases jetables et des données synthétiques.
+# Un environnement incomplet fait ÉCHOUER la suite : aucun test obligatoire n'est sauté en silence.
+
+on:
+  push:
+    paths: ["infra/analytics/**", "prototypes/oia-prototype/**", ".github/workflows/analytics.yml"]
+  pull_request:
+    paths: ["infra/analytics/**", "prototypes/oia-prototype/**", ".github/workflows/analytics.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: analytics-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  moteur:
+    name: Moteur · PostgreSQL ${{ matrix.pg }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: [16, 17]
+    env:
+      OIA_PG_ATTENDU: ${{ matrix.pg }}
+      OIA_EXIGER_POSTGRES: "1"
+      OIA_EXIGER_NAVIGATEUR: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: PostgreSQL ${{ matrix.pg }} (dépôt officiel), seul présent
+        run: |
+          sudo systemctl stop postgresql || true
+          sudo apt-get remove -y --purge 'postgresql-1*' >/dev/null 2>&1 || true
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsS -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo $VERSION_CODENAME)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends postgresql-${{ matrix.pg }}
+          sudo systemctl stop postgresql || true
+          ls /usr/lib/postgresql
+          /usr/lib/postgresql/${{ matrix.pg }}/bin/postgres --version
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Navigateur pour les tests de bout en bout
+        run: |
+          npm install --global playwright@1
+          npx playwright install --with-deps chromium
+          echo "NODE_PATH=$(npm root --global)" >> "$GITHUB_ENV"
+      - name: Compilation TypeScript
+        run: pnpm --filter @oia/analytics-engine typecheck
+      - name: Tests (unitaires, PostgreSQL, sécurité et isolation, navigateur, intégration)
+        run: pnpm --filter @oia/analytics-engine test
+      - name: Tests de charge (base jetable de la CI, mesures locales)
+        run: pnpm --filter @oia/analytics-engine exec vitest run test/charge.test.ts
+        env:
+          OIA_CHARGE: "1"
+
+  cockpit:
+    name: Cockpit · compilation et tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: prototypes/oia-prototype
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - name: Compilation TypeScript
+        run: bunx tsc --noEmit
+      - name: Tests
+        run: bunx vitest run
+      - name: Construction
+        run: bunx vite build
+        env:
+          VITE_SUPABASE_URL: https://factice.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: cle-factice
