@@ -1,6 +1,6 @@
 # Contrat de données OIA Analytics, version 1
 
-Date : 28 novembre 2026. **Proposé, non appliqué** : la migration `infra/analytics/sql/0001_analytics.sql` n'existe que sur Postgres jetable. Ce contrat est le seul point d'entrée du cockpit, de Visibility, de SEO Command et de Shyrka : personne ne lit les tables.
+Mis à jour le 30 novembre 2026. **Appliqué sur la base OIA**, en phase d'essai fermée (organisations de test, données synthétiques). Le moteur qui sert ce contrat vit dans un dépôt privé. Ce contrat est le seul point d'entrée du cockpit, de Visibility, de SEO Command et de Shyrka : personne ne lit les tables.
 
 ## Règles communes
 

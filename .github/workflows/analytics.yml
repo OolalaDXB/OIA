@@ -1,14 +1,13 @@
 name: Analytics
 
-# CI dédiée à OIA Analytics : moteur (PostgreSQL 16 et 17, navigateur, charge) et cockpit.
-# Aucun secret, aucune base distante : tout tourne sur des bases jetables et des données synthétiques.
-# Un environnement incomplet fait ÉCHOUER la suite : aucun test obligatoire n'est sauté en silence.
+# CI des écrans OIA Analytics du cockpit : compilation, tests, construction.
+# Le moteur de mesure vit dans un dépôt privé, avec sa propre CI. Aucun secret, aucune base distante ici.
 
 on:
   push:
-    paths: ["infra/analytics/**", "prototypes/oia-prototype/**", ".github/workflows/analytics.yml"]
+    paths: ["prototypes/oia-prototype/**", ".github/workflows/analytics.yml"]
   pull_request:
-    paths: ["infra/analytics/**", "prototypes/oia-prototype/**", ".github/workflows/analytics.yml"]
+    paths: ["prototypes/oia-prototype/**", ".github/workflows/analytics.yml"]
   workflow_dispatch:
 
 permissions:
@@ -19,57 +18,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  moteur:
-    name: Moteur · PostgreSQL ${{ matrix.pg }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        pg: [16, 17]
-    env:
-      OIA_PG_ATTENDU: ${{ matrix.pg }}
-      OIA_EXIGER_POSTGRES: "1"
-      OIA_EXIGER_NAVIGATEUR: "1"
-    steps:
-      - uses: actions/checkout@v4
-      - name: PostgreSQL ${{ matrix.pg }} (dépôt officiel), seul présent
-        run: |
-          sudo systemctl stop postgresql || true
-          sudo apt-get remove -y --purge 'postgresql-1*' >/dev/null 2>&1 || true
-          sudo install -d /usr/share/postgresql-common/pgdg
-          sudo curl -fsS -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
-          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo $VERSION_CODENAME)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends postgresql-${{ matrix.pg }}
-          sudo systemctl stop postgresql || true
-          ls /usr/lib/postgresql
-          /usr/lib/postgresql/${{ matrix.pg }}/bin/postgres --version
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.33.0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Navigateur pour les tests de bout en bout
-        # Une seule copie de l'outil, désignée par son chemin : elle installe le navigateur, et les
-        # tests la chargent par ce même chemin (OIA_PLAYWRIGHT). Aucune ambiguïté de résolution.
-        run: |
-          npm install --global playwright@1
-          OUTIL="$(npm root --global)/playwright"
-          node "$OUTIL/cli.js" install --with-deps chromium chromium-headless-shell
-          echo "OIA_PLAYWRIGHT=$OUTIL" >> "$GITHUB_ENV"
-      - name: Compilation TypeScript
-        run: pnpm --filter @oia/analytics-engine typecheck
-      - name: Tests (unitaires, PostgreSQL, sécurité et isolation, navigateur, intégration)
-        run: pnpm --filter @oia/analytics-engine test
-      - name: Tests de charge (base jetable de la CI, mesures locales)
-        run: pnpm --filter @oia/analytics-engine exec vitest run test/charge.test.ts
-        env:
-          OIA_CHARGE: "1"
-
   cockpit:
     name: Cockpit · compilation et tests
     runs-on: ubuntu-24.04

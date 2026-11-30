@@ -3,4 +3,3 @@ packages:
   - "packages/*"
   - "infra/visibility"
   - "infra/shyrka"
-  - "infra/analytics"
