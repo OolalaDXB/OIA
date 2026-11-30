@@ -58,8 +58,8 @@ jobs:
         # qu'eux (sous pnpm). Si cette copie est introuvable, l'étape échoue : rien n'est sauté.
         run: >
           pnpm --filter @oia/analytics-engine exec node -e
-          "const p=require.resolve('playwright/package.json');
-          console.log('outil de navigateur :', p, require('playwright/package.json').version);
+          "const p=require.resolve('playwright');
+          console.log('outil de navigateur :', p);
           require('child_process').execFileSync(process.execPath,[require('path').dirname(p)+'/cli.js','install','--with-deps','chromium','chromium-headless-shell'],{stdio:'inherit'})"
       - name: Compilation TypeScript
         run: pnpm --filter @oia/analytics-engine typecheck
