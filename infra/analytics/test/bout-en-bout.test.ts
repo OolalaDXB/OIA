@@ -12,7 +12,7 @@ import { banc, connexionCollecteur, postgresDisponible, type Banc } from "./banc
  *   exemple-b.test : avancé avec consentement requis.
  */
 let chromium: { launch(o: unknown): Promise<any> } | null = null;
-try { chromium = createRequire(import.meta.url)("playwright").chromium; } catch { /* navigateur absent : tests sautés, et dits tels */ }
+try { chromium = createRequire(import.meta.url)(process.env.OIA_PLAYWRIGHT ?? "playwright").chromium; } catch { /* navigateur absent : tests sautés, et dits tels */ }
 
 const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const gabarit = (cle: string, attrs = "") => `<!doctype html><html><head><meta charset="utf-8"><title>Page de test</title>

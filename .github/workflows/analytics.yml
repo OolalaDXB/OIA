@@ -54,13 +54,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Navigateur pour les tests de bout en bout
-        # Installé par la copie de l'outil que les tests chargent, résolue dans les mêmes conditions
-        # qu'eux (sous pnpm). Si cette copie est introuvable, l'étape échoue : rien n'est sauté.
-        run: >
-          pnpm --filter @oia/analytics-engine exec node -e
-          "const p=require.resolve('playwright');
-          console.log('outil de navigateur :', p);
-          require('child_process').execFileSync(process.execPath,[require('path').dirname(p)+'/cli.js','install','--with-deps','chromium','chromium-headless-shell'],{stdio:'inherit'})"
+        # Une seule copie de l'outil, désignée par son chemin : elle installe le navigateur, et les
+        # tests la chargent par ce même chemin (OIA_PLAYWRIGHT). Aucune ambiguïté de résolution.
+        run: |
+          npm install --global playwright@1
+          OUTIL="$(npm root --global)/playwright"
+          node "$OUTIL/cli.js" install --with-deps chromium chromium-headless-shell
+          echo "OIA_PLAYWRIGHT=$OUTIL" >> "$GITHUB_ENV"
       - name: Compilation TypeScript
         run: pnpm --filter @oia/analytics-engine typecheck
       - name: Tests (unitaires, PostgreSQL, sécurité et isolation, navigateur, intégration)

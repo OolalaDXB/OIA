@@ -18,11 +18,11 @@ describe("environnement de test", () => {
     expect(version).toMatch(new RegExp(`\\b${process.env.OIA_PG_ATTENDU}\\.`));
   });
   it.runIf(process.env.OIA_EXIGER_NAVIGATEUR)("le navigateur des tests de bout en bout est présent (exigé)", () => {
-    expect(() => createRequire(import.meta.url)("playwright").chromium).not.toThrow();
+    expect(() => createRequire(import.meta.url)(process.env.OIA_PLAYWRIGHT ?? "playwright").chromium).not.toThrow();
   });
   it("état de l'environnement, pour le rapport", () => {
     let navigateur = true;
-    try { createRequire(import.meta.url)("playwright"); } catch { navigateur = false; }
+    try { createRequire(import.meta.url)(process.env.OIA_PLAYWRIGHT ?? "playwright"); } catch { navigateur = false; }
     console.log(`environnement : PostgreSQL ${postgresDisponible ? "présent" : "ABSENT"}, navigateur ${navigateur ? "présent" : "ABSENT"}`);
     expect(true).toBe(true);
   });
