@@ -255,6 +255,7 @@ describe("analytics : sites et installation", () => {
     const { container } = render(<VueReglagesAnalytics maintenant={MAINTENANT} />);
     expect(container.querySelectorAll("[data-script]")).toHaveLength(2);
     expect(container.querySelector("[data-script]")).toHaveTextContent('data-site="cle"');
+    expect(container.querySelector("[data-script]")).toHaveTextContent("https://oiaanalytics.vercel.app/oia.js");
     expect(container.querySelector('[data-mention="collecte"]')).toHaveTextContent(MENTION_COLLECTE);
     expect(container.querySelector("[data-verification]")).toHaveTextContent("En attente du premier événement");
     expect(container.querySelector('[data-alerte="site_muet"]')).toHaveTextContent("Le site n'émet plus");

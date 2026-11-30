@@ -4,11 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Section } from "@/components/oia/ui";
 import { useOiaAuth } from "@/lib/oia-auth";
 import {
-  ajouterSite, AnalyticsIndisponible, creerOrganisation, DOMAINE_COLLECTE, extraitScript, FUSEAUX, ilYA, LIBELLE_ALERTE, LIBELLE_OFFRE, LIBELLE_STATUT, lireAlertes, lireCollecte, lireOrganisations,
+  ajouterSite, AnalyticsIndisponible, COLLECTE_ESSAI, creerOrganisation, DOMAINE_COLLECTE, extraitScript, FUSEAUX, ilYA, LIBELLE_ALERTE, LIBELLE_OFFRE, LIBELLE_STATUT, lireAlertes, lireCollecte, lireOrganisations,
   lireSites, nombre, normaliserAdresse, peutAdministrer, reglerSite, sitesDemo, type Reglages, type SiteAnalytics,
 } from "@/lib/donnees/analytics";
 
-export const MENTION_COLLECTE = "Le domaine du collecteur n'est pas encore fixé : ce script est un aperçu et ne doit pas être posé sur un site.";
+export const MENTION_COLLECTE = "Collecteur en phase d'essai : ce script ne doit être posé que sur une page de test, pas sur un site public.";
 export const MENTION_MODES = "Essentiel : mesure d'audience sans campagnes, valeurs arrondies. Avancé : campagnes et propriétés d'événements, après consentement du visiteur.";
 const champ = "min-h-11 rounded-md border border-border bg-background px-3 text-sm text-foreground";
 const bouton = "inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm disabled:opacity-50";
@@ -19,7 +19,7 @@ function Script({ site }: { site: SiteAnalytics }) {
   return <div className="grid gap-2">
     <p className="text-xs text-muted-foreground">Étape 2 · À coller dans le <code>&lt;head&gt;</code> de toutes les pages</p>
     <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs" data-script><code>{code}</code></pre>
-    {!DOMAINE_COLLECTE && <p className="text-xs text-warn" data-mention="collecte">{MENTION_COLLECTE}</p>}
+    {(!DOMAINE_COLLECTE || DOMAINE_COLLECTE === COLLECTE_ESSAI) && <p className="text-xs text-warn" data-mention="collecte">{MENTION_COLLECTE}</p>}
     <div><button type="button" className={bouton} onClick={() => { void navigator.clipboard?.writeText(code).then(() => setCopie(true)); }}>{copie ? "Copié" : "Copier le script"}</button></div>
   </div>;
 }

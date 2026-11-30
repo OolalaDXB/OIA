@@ -222,7 +222,9 @@ export function normaliserAdresse(saisie: string): string | null {
   } catch { return null; }
 }
 /** Domaine du collecteur : fixé au déploiement. Tant qu'il ne l'est pas, le script n'est pas utilisable. */
-export const DOMAINE_COLLECTE: string | null = (import.meta.env?.["VITE_OIA_COLLECTE"] as string | undefined) || null;
+/** Adresse du collecteur pendant la phase d'essai (adresse fournie par l'hébergeur, sans domaine propre). */
+export const COLLECTE_ESSAI = "oiaanalytics.vercel.app";
+export const DOMAINE_COLLECTE: string | null = (import.meta.env?.["VITE_OIA_COLLECTE"] as string | undefined) || COLLECTE_ESSAI;
 export function extraitScript(site: Pick<SiteAnalytics, "cle_publique" | "mode" | "consentement_requis" | "signal_depart">, collecte: string | null = DOMAINE_COLLECTE): string {
   const attrs = [`data-site="${site.cle_publique}"`];
   if (site.mode === "avance") { attrs.push('data-mode="avance"'); if (site.consentement_requis === false) attrs.push('data-consentement="non"'); }
