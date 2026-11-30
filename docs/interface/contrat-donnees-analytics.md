@@ -42,6 +42,7 @@ Date : 28 novembre 2026. **Proposé, non appliqué** : la migration `infra/analy
 | `ana_collecte_v1(site)` | `ouverte`, `raison` | Non |
 | `ana_etat_collecte_v1(site)` | `statut_script`, `dernier_evenement_le`, `collecte_ouverte`, `raison_fermeture`, `acceptes_aujourdhui`, `acceptes_7j`, `refuses_aujourdhui`, `refuses_7j`, `arrondi`, `dernier_calcul_le`, `jours_en_attente`, `attente_depuis`, `calcul_en_erreur`, `quota_utilise`, `quota_mensuel`, `quota_atteint`, `plafond_minute`, `jours_mesures_30j`, `premier_jour_mesure` | Non |
 | `ana_portefeuille_v1(du, au, organisation)` | `site_id`, `organisation_id`, `organisation`, `domaine`, `mode`, `visites`, `pages_vues`, `visiteurs_quotidiens_cumules`, `etat`, `arrondi`, `jours_mesures`, `jours_periode`, `visites_avant`, `etat_avant`, `statut_script`, `dernier_evenement_le`, `collecte_ouverte`, `raison_fermeture`, `acceptes_7j`, `refuses_7j`, `dernier_calcul_le`, `jours_en_attente`, `attente_depuis`, `calcul_en_erreur`, `quota_utilise`, `quota_mensuel`, `quota_atteint` | Non |
+| `ana_anomalies_v1(site, du, au)` | `jour`, `visites`, `reference`, `ecart`, `sens`, `seuil`, `jours_reference`, `juge`, `motif_non_juge`, `arrondi` | Non |
 | `ana_qualite_v1(site, du, au)` | Événements refusés : `jour`, `motif`, `nombre` | Non |
 | `ana_alertes_v1()` | Alertes ouvertes des sites de l'appelant : `site_id`, `type`, `detail`, `ouverte_le` | Non |
 | `ana_temps_reel_v1(site, usage)` | Cinq dernières minutes : `visiteurs_actifs`, `pages_vues`, `depuis` | Non |
@@ -123,3 +124,7 @@ Le service ne rend aucun total entre sites. L'interface additionne les visites e
 
 - La consommation du mois (`quota_utilise`, `evenements_du_mois`) est arrondie, et bornée au quota, pour toute organisation ayant au moins un site en mode essentiel, quel que soit le site ou l'écran d'où elle est lue. Le décompte qui applique le quota et sert la facturation n'est pas exposé par ce contrat.
 - Pour un site en mode essentiel, `dernier_evenement_le`, `script_verifie_le`, `dernier_calcul_le` et `attente_depuis` sont rendus à l'heure près ; `attente_depuis` reste vide tant que l'attente a moins de trente minutes. L'interface écrit alors « dans l'heure » ou « il y a environ N h », jamais une précision à la minute.
+
+## Journées inhabituelles
+
+`ana_anomalies_v1` rend une ligne par journée complète de la période (la journée en cours est exclue). Les visites de la journée, telles que les rend `ana_serie_v1`, sont comparées à la médiane des mêmes jours de semaine sur les huit semaines précédentes. `juge` est faux, avec son `motif_non_juge`, quand la journée n'est pas mesurée (`jour_non_mesure`), quand son effectif est masqué (`effectif_insuffisant`) ou quand moins de quatre journées comparables sont disponibles (`reference_insuffisante`). `sens` vaut `hausse` ou `baisse` quand l'écart dépasse `seuil`, le plus grand de trois termes : trois fois la dispersion habituelle de ces journées, 30 % de la référence, deux pas d'arrondi du site. Sinon `sens` est vide. Le calcul est déterministe ; il signale une journée à regarder et ne dit rien de sa cause.

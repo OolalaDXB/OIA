@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Section } from "@/components/oia/ui";
 import { BarreColoree, couleursGraphique } from "@/components/oia/graphiques";
 import { useOiaAuth } from "@/lib/oia-auth";
+import { SectionAnomalies } from "@/components/oia/analytics-anomalies";
 import {
   afficher, aHistoriqueImporte, AnalyticsIndisponible, duree, evolution, FILTRES, LIBELLE_CLE, LIBELLE_ETAT, LIBELLE_PREUVE, LIBELLE_STATUT, lireFiltre, lireObjectifs, lireQualite,
   lireSerie, lireSites, lireSynthese, lireTempsReel, lireTraficIa, lireVentilation, nombre, objectifsDemo, parMoteur, parts, pays, periode, periodePrecedente, PERIODES, pourcent,
@@ -139,7 +140,7 @@ export function VueAnalytics({ maintenant }: { maintenant?: Date }) {
         </select></label>
       <div role="group" aria-label="Période" className="flex gap-1.5">{PERIODES.map((x) => <button key={x.id} type="button" aria-pressed={jours === x.jours} onClick={() => setJours(x.jours)} className={`inline-flex min-h-11 items-center rounded-md px-3 text-sm ${jours === x.jours ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{x.label}</button>)}</div>
       {site && <p className="text-xs text-tertiary" data-statut={site.statut_script}>{LIBELLE_STATUT[site.statut_script]} · mode {site.mode === "essentiel" ? "essentiel" : "avancé"}</p>}
-      <div className="ml-auto flex gap-2">
+      <div className="ml-auto flex flex-wrap gap-2">
         <button type="button" onClick={exporter} disabled={charge || serie.length === 0} className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm disabled:opacity-50">Exporter en CSV</button>
         <Link to="/analytics/portefeuille" className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm">Portefeuille</Link>
         <Link to="/analytics/qualite" className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm">Qualité de collecte</Link>
@@ -160,6 +161,8 @@ export function VueAnalytics({ maintenant }: { maintenant?: Date }) {
     <Section titre="Visites par jour" aside={<span className="text-xs text-tertiary">{dj(per.du)} – {dj(per.au)} · {synthese?.jours_mesures ?? 0} jours mesurés</span>}>
       {charge ? <p className="text-sm text-muted-foreground">Chargement…</p> : <CourbeVisites serie={serie} precedente={serieAvant} />}
     </Section>
+
+    <SectionAnomalies site={site?.site_id ?? null} per={per} connecte={connecte} userId={auth.user?.id} />
 
     <Section titre="Visites venues des assistants IA" aside={<span className="text-xs text-tertiary">Par moteur et par nature de la preuve</span>}>
       {ia.length === 0 ? <p className="text-sm text-muted-foreground">Aucune visite attribuable à un assistant sur cette période, au-dessus du seuil d'affichage.</p>

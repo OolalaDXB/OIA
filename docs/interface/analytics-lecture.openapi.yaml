@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: OIA Analytics — contrat de lecture
-  version: 1.2.0
+  version: 1.3.0
   description: 'Lecture seule des statistiques d''audience. Chaque appel est fait au nom d''un utilisateur connecté : il ne
     voit que les sites des organisations dont il est membre. Les valeurs trop faibles ne sont jamais restituées ; l''état
     de chaque valeur dit s''il s''agit d''une absence de mesure, d''un zéro, d''une valeur arrondie ou exacte. Ce document
@@ -1076,6 +1076,92 @@ paths:
                       type: *id003
                     quota_atteint:
                       type: *id004
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+  /rpc/ana_anomalies_v1:
+    post:
+      operationId: ana_anomalies_v1
+      summary: Journées à la fréquentation inhabituelle (comparaison déterministe aux mêmes jours de semaine)
+      tags:
+      - Lecture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_site
+              - p_du
+              - p_au
+              properties:
+                p_site:
+                  type: string
+                p_du:
+                  type: string
+                  format: date
+                p_au:
+                  type: string
+                  format: date
+      responses:
+        '200':
+          description: Une ligne par journée complète.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    jour:
+                      type: string
+                      format: date
+                    visites:
+                      type:
+                      - integer
+                      - 'null'
+                    reference:
+                      type:
+                      - number
+                      - 'null'
+                      description: Médiane des mêmes jours de semaine, huit semaines précédentes.
+                    ecart:
+                      type:
+                      - number
+                      - 'null'
+                      description: Écart relatif à la référence.
+                    sens:
+                      type:
+                      - string
+                      - 'null'
+                      enum:
+                      - hausse
+                      - baisse
+                      - null
+                    seuil:
+                      type:
+                      - number
+                      - 'null'
+                    jours_reference:
+                      type: integer
+                    juge:
+                      type: boolean
+                    motif_non_juge:
+                      type:
+                      - string
+                      - 'null'
+                      enum:
+                      - jour_non_mesure
+                      - effectif_insuffisant
+                      - reference_insuffisante
+                      - null
+                    arrondi:
+                      type: boolean
         '400':
           $ref: '#/components/responses/Refus'
         '401':

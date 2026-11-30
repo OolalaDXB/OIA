@@ -389,3 +389,38 @@ export function portefeuilleDemo(maintenant: Date = new Date(), jours = 30): Lig
     { ...base, site_id: "carnet-ardoise", domaine: "carnet.studio-ardoise.exemple", statut_script: "en_attente", etat: "non_mesure", etat_avant: "non_mesure", visites: null, pages_vues: null, visiteurs_quotidiens_cumules: null, visites_avant: null, jours_mesures: 0, dernier_evenement_le: null, dernier_calcul_le: null, acceptes_7j: 0, refuses_7j: 0 },
   ];
 }
+
+// ---------------------------------------------------------------- anomalies de fréquentation
+/** Une journée comparée aux mêmes jours de semaine des huit semaines précédentes (contrat ana_anomalies_v1). */
+export type LigneAnomalie = {
+  jour: string; visites: number | null; reference: number | null; ecart: number | null; sens: "hausse" | "baisse" | null; seuil: number | null;
+  jours_reference: number; juge: boolean; motif_non_juge: "jour_non_mesure" | "effectif_insuffisant" | "reference_insuffisante" | null; arrondi: boolean;
+};
+export const lireAnomalies = (site: string, per: Periode, c: ClientRpc = defaut) => appeler<LigneAnomalie[]>("ana_anomalies_v1", p(site, per), c);
+export const LIBELLE_NON_JUGE: Record<NonNullable<LigneAnomalie["motif_non_juge"]>, string> = {
+  jour_non_mesure: "sans mesure", effectif_insuffisant: "à l'effectif trop faible", reference_insuffisante: "sans assez d'historique comparable",
+};
+const jourSemaine = new Intl.DateTimeFormat("fr-FR", { weekday: "long", timeZone: "UTC" });
+const jourEtDate = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+export type Anomalie = LigneAnomalie & { titre: string; phrase: string };
+export type ResumeAnomalies = { anomalies: Anomalie[]; juges: number; total: number; nonJuges: { motif: NonNullable<LigneAnomalie["motif_non_juge"]>; nombre: number }[] };
+/** Les journées signalées, les plus récentes d'abord, chacune avec une phrase qui dit la valeur, la référence et l'écart. */
+export function resumerAnomalies(lignes: LigneAnomalie[]): ResumeAnomalies {
+  const anomalies = lignes.filter((l) => l.sens && l.visites !== null && l.reference !== null).sort((a, b) => b.jour.localeCompare(a.jour)).map((l): Anomalie => {
+    const d = new Date(`${l.jour}T00:00:00Z`); const env = l.arrondi ? "≈ " : "";
+    const ecart = l.ecart === null ? "" : ` (${l.ecart > 0 ? "+" : ""}${Math.round(l.ecart * 100).toLocaleString("fr-FR")} %)`;
+    return { ...l, titre: `${jourEtDate.format(d)} : ${l.sens === "hausse" ? "fréquentation inhabituellement haute" : "fréquentation inhabituellement basse"}`,
+      phrase: `${env}${l.visites!.toLocaleString("fr-FR")} visites, pour ${env}${Math.round(l.reference!).toLocaleString("fr-FR")} habituellement un ${jourSemaine.format(d)}${ecart}.` };
+  });
+  const motifs = new Map<NonNullable<LigneAnomalie["motif_non_juge"]>, number>();
+  for (const l of lignes) if (!l.juge && l.motif_non_juge) motifs.set(l.motif_non_juge, (motifs.get(l.motif_non_juge) ?? 0) + 1);
+  return { anomalies, juges: lignes.filter((l) => l.juge).length, total: lignes.length, nonJuges: [...motifs].map(([motif, nombre]) => ({ motif, nombre })).sort((a, b) => b.nombre - a.nombre) };
+}
+/** Démonstration : une période ordinaire avec un pic et un creux. */
+export function anomaliesDemo(per: Periode): LigneAnomalie[] {
+  return serieDemo(per).map((j, i, tous) => {
+    const pic = i === tous.length - 5, creux = i === tous.length - 12; const ref = j.visites ?? 0;
+    const visites = pic ? Math.round(ref * 1.9) : creux ? Math.round(ref * 0.4) : ref;
+    return { jour: j.jour, visites, reference: ref, ecart: ref ? (visites - ref) / ref : null, sens: pic ? "hausse" : creux ? "baisse" : null, seuil: Math.round(ref * 0.3), jours_reference: 8, juge: true, motif_non_juge: null, arrondi: false };
+  });
+}
