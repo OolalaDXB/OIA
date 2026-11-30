@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MENTION_ARRONDI, MENTION_PLANCHER, VueAnalytics } from "@/components/oia/analytics";
 import { MENTION_COLLECTE, VueReglagesAnalytics } from "@/components/oia/analytics-reglages";
 import {
-  afficher, ajouterSite, AnalyticsIndisponible, duree, evolution, extraitScript, ilYA, lireSites, lireSynthese, nombre, NON_MESURABLE, normaliserAdresse, parMoteur, parts, periode,
+  afficher, ajouterSite, AnalyticsIndisponible, creerOrganisation, duree, evolution, extraitScript, ilYA, lireSites, lireSynthese, nombre, NON_MESURABLE, normaliserAdresse, parMoteur, parts, periode,
   periodePrecedente, pourcent, reglerSite, rejetsParMotif, texteEvolution, versCsv,
   type ClientRpc, type JourSerie, type LigneIa, type LigneVentilation, type SiteAnalytics, type Synthese,
 } from "@/lib/donnees/analytics";
@@ -214,6 +214,8 @@ describe("analytics : restitution, comparaison et export", () => {
   });
 });
 
+const ORG = { organisation_id: "org-1", nom: "Maison Test", offre: "free", mon_role: "owner", sites_max: 3, evenements_mensuels: 10000, evenements_du_mois: 1200, sites: 2 } as const;
+
 describe("analytics : sites et installation", () => {
   it("le script suit le mode et les options du site", () => {
     const base = { cle_publique: "cle123", mode: "essentiel" as const };
@@ -229,8 +231,12 @@ describe("analytics : sites et installation", () => {
   it("ajout et réglages passent par les fonctions de contrat", async () => {
     const rpc = vi.fn(async () => ({ data: "exemple-fr", error: null }));
     const c: ClientRpc = { rpc, from: () => ({ select: async () => ({ data: [], error: null }) }) };
-    expect(await ajouterSite("https://exemple.fr", "Europe/Paris", c)).toBe("exemple-fr");
+    expect(await ajouterSite("https://exemple.fr", "Europe/Paris", undefined, c)).toBe("exemple-fr");
     expect(rpc).toHaveBeenCalledWith("ana_ajouter_site_v1", { p_url: "https://exemple.fr", p_fuseau: "Europe/Paris" });
+    await ajouterSite("https://exemple.fr", "Europe/Paris", "org-1", c);
+    expect(rpc).toHaveBeenLastCalledWith("ana_ajouter_site_v1", { p_url: "https://exemple.fr", p_fuseau: "Europe/Paris", p_organisation: "org-1" });
+    await creerOrganisation("Ma Maison", c);
+    expect(rpc).toHaveBeenLastCalledWith("plateforme_creer_organisation_v1", { p_nom: "Ma Maison" });
     await reglerSite("exemple-fr", { mode: "avance" }, c);
     expect(rpc).toHaveBeenLastCalledWith("ana_regler_site_v1", { p_site: "exemple-fr", p_mode: "avance", p_fuseau: null, p_domaines: null, p_consentement_requis: null, p_signal_depart: null, p_actif: null });
   });
@@ -239,7 +245,7 @@ describe("analytics : sites et installation", () => {
     expect([ilYA(null, m), ilYA("2026-11-28T09:59:30Z", m), ilYA("2026-11-28T09:40:00Z", m), ilYA("2026-11-28T04:00:00Z", m), ilYA("2026-11-25T10:00:00Z", m)]).toEqual(["jamais", "à l'instant", "il y a 20 min", "il y a 6 h", "il y a 3 j"]);
   });
   it("écran : script à copier, statut, dernier événement, alertes et quota", () => {
-    contexte.reponses = { "analytics-sites": { data: [site({ statut_script: "en_attente", mode: "essentiel", fuseau: "Europe/Paris" }), site({ site_id: "site-b", domaines: ["exemple-b.test"], statut_script: "muet", dernier_evenement_le: "2026-11-27T10:00:00Z", quota_atteint: true })] }, "analytics-alertes": { data: [{ site_id: "site-b", type: "site_muet", detail: "Aucun événement depuis 24 h", ouverte_le: "2026-11-28T09:00:00Z" }] } };
+    contexte.reponses = { "analytics-sites": { data: [site({ statut_script: "en_attente", mode: "essentiel", fuseau: "Europe/Paris" }), site({ site_id: "site-b", domaines: ["exemple-b.test"], statut_script: "muet", dernier_evenement_le: "2026-11-27T10:00:00Z", quota_atteint: true })] }, "analytics-alertes": { data: [{ site_id: "site-b", type: "site_muet", detail: "Aucun événement depuis 24 h", ouverte_le: "2026-11-28T09:00:00Z" }] }, "plateforme-organisations": { data: [ORG] } };
     const { container } = render(<VueReglagesAnalytics maintenant={MAINTENANT} />);
     expect(container.querySelectorAll("[data-script]")).toHaveLength(2);
     expect(container.querySelector("[data-script]")).toHaveTextContent('data-site="cle"');
@@ -250,11 +256,30 @@ describe("analytics : sites et installation", () => {
     expect(container.textContent).toContain("Dernier événement reçu : il y a 24 h");
   });
   it("écran : une adresse invalide est refusée avant tout appel", () => {
-    contexte.reponses = { "analytics-sites": { data: [] }, "analytics-alertes": { data: [] } };
+    contexte.reponses = { "analytics-sites": { data: [] }, "analytics-alertes": { data: [] }, "plateforme-organisations": { data: [ORG] } };
     render(<VueReglagesAnalytics maintenant={MAINTENANT} />);
     fireEvent.change(screen.getByRole("textbox", { name: "Adresse du site" }), { target: { value: "pas une adresse" } });
     fireEvent.click(screen.getByRole("button", { name: "Ajouter le site" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Adresse non reconnue");
+  });
+  it("écran : sans organisation, on la crée d'abord ; avec, l'offre et la consommation sont affichées", () => {
+    contexte.reponses = { "analytics-sites": { data: [] }, "analytics-alertes": { data: [] }, "plateforme-organisations": { data: [] } };
+    render(<VueReglagesAnalytics maintenant={MAINTENANT} />);
+    expect(screen.getByText("Créer votre organisation")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Adresse du site" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Créer l'organisation" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Donnez un nom");
+    cleanup();
+    contexte.reponses = { "analytics-sites": { data: [] }, "analytics-alertes": { data: [] }, "plateforme-organisations": { data: [ORG] } };
+    const { container } = render(<VueReglagesAnalytics maintenant={MAINTENANT} />);
+    expect(container.querySelector('[data-organisation="org-1"]')).toHaveTextContent("Maison Test");
+    expect(container.querySelector('[data-organisation="org-1"]')).toHaveTextContent("offre Gratuite");
+    expect(container.querySelector('[data-organisation="org-1"]')).toHaveTextContent("2 sites sur 3");
+  });
+  it("écran : membre sans droit d'administration, pas de formulaire d'ajout", () => {
+    contexte.reponses = { "analytics-sites": { data: [] }, "analytics-alertes": { data: [] }, "plateforme-organisations": { data: [{ ...ORG, mon_role: "viewer" }] } };
+    render(<VueReglagesAnalytics maintenant={MAINTENANT} />);
+    expect(screen.getByText(/sans droit d'y ajouter des sites/)).toBeInTheDocument();
   });
   it("écran : moteur absent de la base, message clair ; sans connexion, exemple fictif et formulaire inactif", () => {
     contexte.reponses = { "analytics-sites": { error: new AnalyticsIndisponible("x") } };

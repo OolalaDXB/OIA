@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Section } from "@/components/oia/ui";
 import { useOiaAuth } from "@/lib/oia-auth";
 import {
-  ajouterSite, AnalyticsIndisponible, DOMAINE_COLLECTE, extraitScript, FUSEAUX, ilYA, LIBELLE_ALERTE, LIBELLE_STATUT, lireAlertes, lireSites, normaliserAdresse,
-  reglerSite, sitesDemo, type Reglages, type SiteAnalytics,
+  ajouterSite, AnalyticsIndisponible, creerOrganisation, DOMAINE_COLLECTE, extraitScript, FUSEAUX, ilYA, LIBELLE_ALERTE, LIBELLE_OFFRE, LIBELLE_STATUT, lireAlertes, lireOrganisations,
+  lireSites, nombre, normaliserAdresse, peutAdministrer, reglerSite, sitesDemo, type Reglages, type SiteAnalytics,
 } from "@/lib/donnees/analytics";
 
 export const MENTION_COLLECTE = "Le domaine du collecteur n'est pas encore fixé : ce script est un aperçu et ne doit pas être posé sur un site.";
@@ -66,24 +66,51 @@ export function VueReglagesAnalytics({ maintenant = new Date() }: { maintenant?:
   const base = { enabled: connecte && !auth.loading, retry: false, refetchOnWindowFocus: false } as const;
   const sitesQ = useQuery({ queryKey: ["analytics-sites", userId], queryFn: () => lireSites(), ...base });
   const alertesQ = useQuery({ queryKey: ["analytics-alertes", userId], queryFn: () => lireAlertes(), ...base });
+  const orgsQ = useQuery({ queryKey: ["plateforme-organisations", userId], queryFn: () => lireOrganisations(), ...base });
+  const orgs = connecte ? orgsQ.data ?? [] : [];
+  const administrables = orgs.filter(peutAdministrer);
+  const [orgChoisie, setOrgChoisie] = useState("");
+  const org = administrables.find((o) => o.organisation_id === orgChoisie) ?? administrables[0];
+  const [nomOrg, setNomOrg] = useState("");
   const sites = connecte ? sitesQ.data ?? [] : sitesDemo;
   const alertes = connecte ? alertesQ.data ?? [] : [];
   const [adresse, setAdresse] = useState("");
   const [fuseau, setFuseau] = useState("Europe/Paris");
   const [erreur, setErreur] = useState<string | null>(null);
   const [encours, setEncours] = useState(false);
-  const relire = () => { void sitesQ.refetch(); void alertesQ.refetch(); };
+  const relire = () => { void sitesQ.refetch(); void alertesQ.refetch(); void orgsQ.refetch(); };
   const url = normaliserAdresse(adresse);
   const ajouter = async () => {
     if (!url) { setErreur("Adresse non reconnue. Exemple : exemple.fr"); return; }
     setEncours(true); setErreur(null);
-    try { await ajouterSite(url, fuseau); setAdresse(""); relire(); } catch (e) { setErreur((e as Error).message); } finally { setEncours(false); }
+    try { await ajouterSite(url, fuseau, org?.organisation_id); setAdresse(""); relire(); } catch (e) { setErreur((e as Error).message); } finally { setEncours(false); }
   };
 
-  if (connecte && sitesQ.error instanceof AnalyticsIndisponible) {
+  const creer = async () => {
+    if (nomOrg.trim().length < 2) { setErreur("Donnez un nom à votre organisation."); return; }
+    setEncours(true); setErreur(null);
+    try { await creerOrganisation(nomOrg.trim()); setNomOrg(""); relire(); } catch (e) { setErreur((e as Error).message); } finally { setEncours(false); }
+  };
+
+  if (connecte && (sitesQ.error instanceof AnalyticsIndisponible || orgsQ.error instanceof AnalyticsIndisponible)) {
     return <Section titre="OIA Analytics n'est pas encore en service"><p className="text-sm text-muted-foreground">Le moteur de mesure n'est pas encore installé sur cette base : aucun site ne peut être ajouté pour l'instant.</p></Section>;
   }
+  if (connecte && !orgsQ.isLoading && administrables.length === 0) {
+    return <div className="mt-6 grid gap-6"><Section titre="Créer votre organisation" aside={<span className="text-xs text-tertiary">Avant le premier site</span>}>
+      <p className="text-sm text-muted-foreground">Vos sites et vos statistiques appartiennent à une organisation. {orgs.length > 0 ? "Vous êtes membre d'une organisation, sans droit d'y ajouter des sites : créez la vôtre ou demandez ce droit." : "Créez-la pour commencer."}</p>
+      <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void creer(); }}>
+        <label className="grid gap-1 text-xs text-muted-foreground">Nom de l'organisation
+          <input aria-label="Nom de l'organisation" className={`${champ} w-72 max-w-full`} value={nomOrg} onChange={(e) => setNomOrg(e.target.value)} /></label>
+        <button type="submit" className={bouton} disabled={encours}>{encours ? "Création…" : "Créer l'organisation"}</button>
+      </form>
+      {erreur && <p role="alert" className="mt-3 text-sm text-block">{erreur}</p>}
+    </Section></div>;
+  }
   return <div className="mt-6 grid gap-6">
+    {org && <p className="text-xs text-tertiary" data-organisation={org.organisation_id}>
+      {administrables.length > 1 ? <label className="mr-2">Organisation <select aria-label="Organisation" className={`${champ} ml-2`} value={org.organisation_id} onChange={(e) => setOrgChoisie(e.target.value)}>{administrables.map((o) => <option key={o.organisation_id} value={o.organisation_id}>{o.nom}</option>)}</select></label> : <span className="font-medium text-foreground">{org.nom}</span>}
+      {" "}· offre {LIBELLE_OFFRE[org.offre] ?? org.offre} · <span className="num">{nombre(org.sites)}</span> site{org.sites > 1 ? "s" : ""} sur <span className="num">{nombre(org.sites_max)}</span> · <span className="num">{nombre(org.evenements_du_mois)}</span> événements ce mois sur <span className="num">{nombre(org.evenements_mensuels)}</span>
+    </p>}
     <Section titre="Ajouter un site" aside={<span className="text-xs text-tertiary">Étape 1</span>}>
       <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void ajouter(); }}>
         <label className="grid gap-1 text-xs text-muted-foreground">Adresse du site

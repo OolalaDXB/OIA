@@ -190,8 +190,19 @@ export const lireFiltre = async (site: string, per: Periode, filtres: Partial<Re
 export const lireAlertes = (c: ClientRpc = defaut) => appeler<Alerte[]>("ana_alertes_v1", {}, c);
 export const LIBELLE_ALERTE: Record<string, string> = { site_muet: "Le site n'émet plus", rejets_en_hausse: "Envois écartés en forte hausse" };
 
+// ---------------------------------------------------------------- organisations (comptes de la plateforme)
+export type Organisation = { organisation_id: string; nom: string; offre: string; mon_role: "owner" | "admin" | "member" | "viewer"; sites_max: number; evenements_mensuels: number; evenements_du_mois: number; sites: number };
+export async function lireOrganisations(client: ClientRpc = defaut): Promise<Organisation[]> {
+  const { data, error } = await client.from("plateforme_organisations_v1").select("organisation_id, nom, offre, mon_role, sites_max, evenements_mensuels, evenements_du_mois, sites");
+  if (error) lever(error);
+  return ((data as Organisation[] | null) ?? []).sort((x, y) => x.nom.localeCompare(y.nom));
+}
+export const creerOrganisation = (nom: string, c: ClientRpc = defaut) => appeler<string>("plateforme_creer_organisation_v1", { p_nom: nom }, c);
+export const peutAdministrer = (o: Organisation) => o.mon_role === "owner" || o.mon_role === "admin";
+export const LIBELLE_OFFRE: Record<string, string> = { free: "Gratuite", pro: "Pro", business: "Business", agency: "Agence" };
+
 // ---------------------------------------------------------------- réglages d'un site (installation autonome)
-export const ajouterSite = (url: string, fuseau: string, c: ClientRpc = defaut) => appeler<string>("ana_ajouter_site_v1", { p_url: url, p_fuseau: fuseau }, c);
+export const ajouterSite = (url: string, fuseau: string, organisation?: string, c: ClientRpc = defaut) => appeler<string>("ana_ajouter_site_v1", { p_url: url, p_fuseau: fuseau, ...(organisation ? { p_organisation: organisation } : {}) }, c);
 export type Reglages = { mode?: "essentiel" | "avance"; fuseau?: string; domaines?: string[]; consentement_requis?: boolean; signal_depart?: boolean; actif?: boolean };
 export const reglerSite = (site: string, r: Reglages, c: ClientRpc = defaut) => appeler<null>("ana_regler_site_v1", {
   p_site: site, p_mode: r.mode ?? null, p_fuseau: r.fuseau ?? null, p_domaines: r.domaines ?? null,
