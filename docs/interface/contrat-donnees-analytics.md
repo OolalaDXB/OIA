@@ -38,7 +38,8 @@ Date : 28 novembre 2026. **Proposé, non appliqué** : la migration `infra/analy
 | `ana_serie_v1(site, du, au, usage)` | Par jour : `jour`, `provenance`, `visiteurs`, `visites`, `pages_vues`, `rebonds`, `duree_s` | Oui |
 | `ana_ventilation_v1(site, du, au, dimension, limite, usage)` | Par clé : `cle`, `visiteurs`, `visites`, `pages_vues`, `occurrences`, `provenances` | Oui |
 | `ana_trafic_ia_v1(site, du, au, usage)` | `moteur`, `preuve`, `visites`, `version_regles` | Oui |
-| `ana_filtrer_v1(site, du, au, filtres, usage)` | `disponible`, `raison`, `visites`, `pages_vues`, `rebonds`, `duree_s` | Non |
+| `ana_filtrer_v1(site, du, au, filtres, usage)` | `disponible`, `raison`, `visites`, `pages_vues`, `rebonds`, `duree_s`, `couvert_du`, `couvert_au`, `partiel` | Non |
+| `ana_collecte_v1(site)` | `ouverte`, `raison` | Non |
 | `ana_qualite_v1(site, du, au)` | Événements refusés : `jour`, `motif`, `nombre` | Non |
 | `ana_alertes_v1()` | Alertes ouvertes des sites de l'appelant : `site_id`, `type`, `detail`, `ouverte_le` | Non |
 | `ana_temps_reel_v1(site, usage)` | Cinq dernières minutes : `visiteurs_actifs`, `pages_vues`, `depuis` | Non |
@@ -89,3 +90,15 @@ Ce trafic est un **plancher** : une partie des visites venues d'assistants arriv
 ## Alertes
 
 Types rendus aux clients : `site_muet` (site vérifié sans événement depuis son seuil, 24 heures par défaut ; se ferme au retour des données), `rejets_en_hausse`.
+
+## Couverture du filtre croisé
+
+`ana_filtrer_v1` indique la plage réellement couverte par le calcul (`couvert_du`, `couvert_au`). Si elle est plus courte que la période demandée, `partiel` vaut vrai et l'interface l'écrit sous le résultat. Les seuils de restitution ne changent pas.
+
+## Ouverture de la collecte
+
+`ana_collecte_v1` dit si les événements d'un site sont enregistrés. Tant que la collecte n'est pas ouverte pour l'organisation, `ouverte` vaut faux, avec la `raison` à afficher telle quelle.
+
+## Description formelle
+
+Le contrat de lecture est décrit au format OpenAPI 3.1 dans `analytics-lecture.openapi.yaml`.
