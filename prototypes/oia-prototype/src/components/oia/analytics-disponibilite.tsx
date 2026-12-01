@@ -165,7 +165,7 @@ export function VueDisponibilite({ maintenant = new Date() }: { maintenant?: Dat
         <select aria-label="Site" value={site?.site_id ?? ""} onChange={(e) => setChoix(e.target.value)} className="min-h-11 rounded-md border border-border bg-background px-3 text-sm text-foreground">
           {sites.map((s) => <option key={s.site_id} value={s.site_id}>{s.domaines[0] ?? s.site_id}</option>)}
         </select></label>
-      <div className="ml-auto flex flex-wrap gap-2">
+      <div className="ml-auto flex flex-wrap gap-2" data-nav-ecran>
         <Link to="/analytics" className={lien}>Statistiques</Link>
         <Link to="/analytics/portefeuille" className={lien}>Portefeuille</Link>
         <Link to="/analytics/qualite" className={lien}>Qualité de collecte</Link>

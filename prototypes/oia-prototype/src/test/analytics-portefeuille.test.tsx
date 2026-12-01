@@ -2,7 +2,7 @@ import type React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MENTION_VISITEURS, VuePortefeuille } from "@/components/oia/analytics-portefeuille";
-import { AnalyticsIndisponible, lirePortefeuille, portefeuilleDemo, resumerPortefeuille, trierPortefeuille, type ClientRpc, type LignePortefeuille } from "@/lib/donnees/analytics";
+import { AnalyticsIndisponible, lirePortefeuille, periode, periodePrecedente, portefeuilleDemo, resumerPortefeuille, serieDemo, sitesDemo, syntheseDemo, trierPortefeuille, type ClientRpc, type LignePortefeuille } from "@/lib/donnees/analytics";
 
 type Reponse = { data?: unknown; error?: Error | null; isLoading?: boolean };
 const contexte = vi.hoisted(() => ({ connecte: true, reponses: {} as Record<string, { data?: unknown; error?: Error | null; isLoading?: boolean }>, cles: [] as unknown[][] }));
@@ -149,6 +149,24 @@ describe("portefeuille : écran", () => {
     const { container } = render(<VuePortefeuille maintenant={M} />);
     expect(container.querySelectorAll("[data-site]")).toHaveLength(portefeuilleDemo(M).length);
     expect([...container.querySelectorAll("[data-urgent]")].map((x) => x.getAttribute("data-urgent"))).toEqual(["evenements-ardoise", "carnet-ardoise", "journal-ardoise"]);
-    expect(container.querySelector('[data-chiffre="visites"]')).toHaveTextContent("≈ 27 380");
+    // Le total affiché est la somme des sites de la démonstration (arrondi dès qu'un site l'est), pas un nombre posé à la main.
+    const total = resumerPortefeuille(portefeuilleDemo(M), M).visites!;
+    expect(container.querySelector('[data-chiffre="visites"]')?.textContent?.replace(/[\u202f\u00a0]/g, " ")).toContain(`≈ ${total.toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, " ")}`);
+  });
+  it("démonstration cohérente d'un écran à l'autre : le site du tableau de bord a les mêmes visites dans le portefeuille, sur la même période", () => {
+    for (const jours of [7, 30, 90]) {
+      const per = periode(jours, M); const tableau = syntheseDemo(serieDemo(per));
+      const studio = portefeuilleDemo(M, jours).find((l) => l.site_id === "studio-ardoise")!;
+      expect([studio.visites, studio.pages_vues, studio.visiteurs_quotidiens_cumules]).toEqual([tableau.visites, tableau.pages_vues, tableau.visiteurs_quotidiens_cumules]);
+      expect(studio.visites_avant).toBe(syntheseDemo(serieDemo(periodePrecedente(per))).visites);
+    }
+    expect(sitesDemo[0]!.statut_script).toBe("verifie"); expect(sitesDemo[0]!.dernier_evenement_le).not.toBeNull();   // script détecté : il y a forcément un dernier événement
+  });
+  it("période mesurée en partie : aucune évolution n'est rendue (9 jours comparés à 30 feraient croire à une chute)", () => {
+    const [partiel, complet] = resumerPortefeuille([ligne({ site_id: "p", visites: 410, visites_avant: 1240, jours_mesures: 9, jours_periode: 30 }), ligne({ site_id: "c", visites: 410, visites_avant: 1240, jours_mesures: 30, jours_periode: 30 })], M).sites;
+    expect(partiel!.evolution).toBeNull();
+    expect(complet!.evolution).toBeCloseTo(-0.669, 3);
+    const demo = resumerPortefeuille(portefeuilleDemo(M), M).sites.find((x) => x.site_id === "evenements-ardoise")!;
+    expect(demo.jours_mesures).toBeLessThan(demo.jours_periode); expect(demo.evolution).toBeNull();
   });
 });

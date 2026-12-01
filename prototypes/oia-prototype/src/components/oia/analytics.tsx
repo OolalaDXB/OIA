@@ -194,7 +194,7 @@ export function VueAnalytics({ maintenant }: { maintenant?: Date }) {
         </select></label>
       <div role="group" aria-label="Période" className="flex gap-1.5">{PERIODES.map((x) => <button key={x.id} type="button" aria-pressed={jours === x.jours} onClick={() => setJours(x.jours)} className={`inline-flex min-h-11 items-center rounded-md px-3 text-sm ${jours === x.jours ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{x.label}</button>)}</div>
       {site && <p className="text-xs text-tertiary" data-statut={site.statut_script}>{LIBELLE_STATUT[site.statut_script]} · mode {site.mode === "essentiel" ? "essentiel" : "avancé"}</p>}
-      <div className="ml-auto flex flex-wrap gap-2">
+      <div className="ml-auto flex flex-wrap gap-2" data-nav-ecran>
         <button type="button" onClick={exporter} disabled={charge || serie.length === 0} className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm disabled:opacity-50">Exporter en CSV</button>
         <Link to="/analytics/portefeuille" className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm">Portefeuille</Link>
         <Link to="/analytics/qualite" className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm">Qualité de collecte</Link>

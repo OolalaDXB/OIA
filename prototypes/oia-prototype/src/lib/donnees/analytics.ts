@@ -109,7 +109,7 @@ export const rejetsParMotif = (lignes: LigneRejet[]) => {
 export const aHistoriqueImporte = (serie: JourSerie[]) => serie.some((j) => j.provenance === "plausible_csv");
 
 // ---------------------------------------------------------------- démonstration (fictive, sans connexion)
-export const sitesDemo: SiteAnalytics[] = [{ site_id: "studio-ardoise", domaines: ["studio-ardoise.exemple"], mode: "avance", statut_script: "verifie", dernier_evenement_le: null, bascule_le: null, cle_publique: "cledemonstration0000" }];
+export const sitesDemo: SiteAnalytics[] = [{ site_id: "studio-ardoise", domaines: ["studio-ardoise.exemple"], mode: "avance", statut_script: "verifie", dernier_evenement_le: new Date(Date.now() - 60_000).toISOString(), bascule_le: null, cle_publique: "cledemonstration0000" }];
 export function serieDemo(per: Periode): JourSerie[] {
   const out: JourSerie[] = []; const d = new Date(`${per.du}T00:00:00Z`); const fin = new Date(`${per.au}T00:00:00Z`); let i = 0;
   for (; d <= fin; d.setUTCDate(d.getUTCDate() + 1), i++) {
@@ -362,7 +362,9 @@ export function resumerPortefeuille(lignes: LignePortefeuille[], maintenant: Dat
   const sites = lignes.map((l): SitePortefeuille => {
     const constats = diagnostiquer(l, maintenant);
     const envois = l.acceptes_7j + l.refuses_7j;
-    const comparable = (l.etat === "exact" || l.etat === "arrondi") && (l.etat_avant === "exact" || l.etat_avant === "arrondi");
+    // Une évolution compare deux périodes de même durée : si la période affichée n'est mesurée qu'en partie
+    // (9 jours sur 30), la comparer à 30 jours pleins ferait croire à une chute. Elle n'est alors pas rendue.
+    const comparable = (l.etat === "exact" || l.etat === "arrondi") && (l.etat_avant === "exact" || l.etat_avant === "arrondi") && l.jours_mesures >= l.jours_periode;
     return { ...l, constats, verdict: constats[0]!, evolution: comparable ? evolution(l.visites_avant, l.visites) : null, partAcceptes: refusComparables(l) && envois > 0 ? l.acceptes_7j / envois : null };
   });
   const rendus = sites.filter((s) => (s.etat === "exact" || s.etat === "arrondi" || s.etat === "aucune") && s.visites !== null);
@@ -389,11 +391,13 @@ export function trierPortefeuille(sites: SitePortefeuille[], tri: TriPortefeuill
 export function portefeuilleDemo(maintenant: Date = new Date(), jours = 30): LignePortefeuille[] {
   const il = (minutes: number) => new Date(maintenant.getTime() - minutes * 60_000).toISOString();
   const base = { organisation_id: "atelier", organisation: "Atelier Ardoise", mode: "avance" as const, arrondi: false, collecte_ouverte: true, raison_fermeture: null, jours_en_attente: 0, attente_depuis: null, calcul_en_erreur: false, quota_utilise: 41200, quota_mensuel: 100000, quota_atteint: false, refus_homogenes: true, jours_periode: jours, jours_mesures: jours, etat: "exact" as Etat, etat_avant: "exact" as Etat, statut_script: "verifie" as const, dernier_calcul_le: il(3) };
+  // Le premier site est celui du tableau de bord : mêmes chiffres, calculés sur la même série et la même période.
+  const per = periode(jours, maintenant); const studio = syntheseDemo(serieDemo(per)); const avant = syntheseDemo(serieDemo(periodePrecedente(per)));
   return [
-    { ...base, site_id: "studio-ardoise", domaine: "studio-ardoise.exemple", visites: 18420, pages_vues: 41260, visiteurs_quotidiens_cumules: 15840, visites_avant: 16900, dernier_evenement_le: il(1), acceptes_7j: 12960, refuses_7j: 798 },
-    { ...base, site_id: "boutique-ardoise", domaine: "boutique.studio-ardoise.exemple", visites: 6210, pages_vues: 19870, visiteurs_quotidiens_cumules: 5120, visites_avant: 7480, dernier_evenement_le: il(2), acceptes_7j: 5210, refuses_7j: 240 },
-    { ...base, site_id: "journal-ardoise", domaine: "journal.studio-ardoise.exemple", mode: "essentiel", arrondi: true, etat: "arrondi", etat_avant: "arrondi", visites: 2340, pages_vues: 3110, visiteurs_quotidiens_cumules: 2100, visites_avant: 1980, dernier_evenement_le: il(6), acceptes_7j: 610, refuses_7j: 30, jours_en_attente: 1, attente_depuis: il(95) },
-    { ...base, site_id: "evenements-ardoise", domaine: "evenements.studio-ardoise.exemple", statut_script: "muet", visites: 410, pages_vues: 890, visiteurs_quotidiens_cumules: 380, visites_avant: 1240, jours_mesures: 9, dernier_evenement_le: il(60 * 24 * 6), acceptes_7j: 0, refuses_7j: 0 },
+    { ...base, site_id: "studio-ardoise", domaine: "studio-ardoise.exemple", visites: studio.visites, pages_vues: studio.pages_vues, visiteurs_quotidiens_cumules: studio.visiteurs_quotidiens_cumules, visites_avant: avant.visites, dernier_evenement_le: il(1), acceptes_7j: 12960, refuses_7j: 798 },
+    { ...base, site_id: "boutique-ardoise", domaine: "boutique.studio-ardoise.exemple", visites: Math.round((studio.visites ?? 0) * 0.34), pages_vues: Math.round((studio.pages_vues ?? 0) * 0.48), visiteurs_quotidiens_cumules: Math.round((studio.visiteurs_quotidiens_cumules ?? 0) * 0.32), visites_avant: Math.round((studio.visites ?? 0) * 0.41), dernier_evenement_le: il(2), acceptes_7j: 5210, refuses_7j: 240 },
+    { ...base, site_id: "journal-ardoise", domaine: "journal.studio-ardoise.exemple", mode: "essentiel", arrondi: true, etat: "arrondi", etat_avant: "arrondi", visites: Math.round((studio.visites ?? 0) * 0.013) * 10, pages_vues: Math.round((studio.pages_vues ?? 0) * 0.0075) * 10, visiteurs_quotidiens_cumules: Math.round((studio.visiteurs_quotidiens_cumules ?? 0) * 0.0115) * 10, visites_avant: Math.round((studio.visites ?? 0) * 0.011) * 10, dernier_evenement_le: il(6), acceptes_7j: 610, refuses_7j: 30, jours_en_attente: 1, attente_depuis: il(95) },
+    { ...base, site_id: "evenements-ardoise", domaine: "evenements.studio-ardoise.exemple", statut_script: "muet", visites: Math.round((studio.visites ?? 0) * 0.022), pages_vues: Math.round((studio.pages_vues ?? 0) * 0.021), visiteurs_quotidiens_cumules: Math.round((studio.visiteurs_quotidiens_cumules ?? 0) * 0.02), visites_avant: Math.round((studio.visites ?? 0) * 0.067), jours_mesures: Math.min(9, jours), dernier_evenement_le: il(60 * 24 * 6), acceptes_7j: 0, refuses_7j: 0 },
     { ...base, site_id: "carnet-ardoise", domaine: "carnet.studio-ardoise.exemple", statut_script: "en_attente", etat: "non_mesure", etat_avant: "non_mesure", visites: null, pages_vues: null, visiteurs_quotidiens_cumules: null, visites_avant: null, jours_mesures: 0, dernier_evenement_le: null, dernier_calcul_le: null, acceptes_7j: 0, refuses_7j: 0 },
   ];
 }
