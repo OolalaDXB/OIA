@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: OIA Analytics — contrat de lecture
-  version: 1.3.0
+  version: 1.4.0
   description: 'Lecture seule des statistiques d''audience. Chaque appel est fait au nom d''un utilisateur connecté : il ne
     voit que les sites des organisations dont il est membre. Les valeurs trop faibles ne sont jamais restituées ; l''état
     de chaque valeur dit s''il s''agit d''une absence de mesure, d''un zéro, d''une valeur arrondie ou exacte. Ce document
@@ -964,6 +964,12 @@ paths:
                       - string
                       - 'null'
                       format: date
+                    refus_homogenes:
+                      type: boolean
+                      description: 'Depuis 1.4.0. Vrai si les envois acceptés et écartés des sept jours sont comptés sur les mêmes journées
+                        (jour civil du site). Faux pendant les sept jours qui suivent le changement de décompte des envois écartés.
+                        Champ absent (base antérieure) : ne rien supposer. Le rapport écartés / acceptés ne s''affiche que si ce
+                        champ vaut vrai.'
         '400':
           $ref: '#/components/responses/Refus'
         '401':
@@ -1162,6 +1168,310 @@ paths:
                       - null
                     arrondi:
                       type: boolean
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+  /rpc/ana_surveillance_v1:
+    post:
+      operationId: ana_surveillance_v1
+      summary: État de la surveillance de disponibilité d'un site (une ligne)
+      tags:
+      - Lecture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_site
+              properties:
+                p_site:
+                  type: string
+      responses:
+        '200':
+          description: Lignes rendues.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    etat:
+                      type: string
+                      description: 'non_demandee, fermee, preuve_attendue, en_pause, hors_offre ou active.'
+                    domaine:
+                      type:
+                      - string
+                      - 'null'
+                    enregistrement:
+                      type:
+                      - string
+                      - 'null'
+                      description: 'Nom de l''enregistrement DNS TXT à publier.'
+                    valeur:
+                      type:
+                      - string
+                      - 'null'
+                      description: 'Valeur de l''enregistrement DNS TXT à publier.'
+                    preuve_verifiee_le:
+                      type:
+                      - string
+                      - 'null'
+                    preuve_vue_le:
+                      type:
+                      - string
+                      - 'null'
+                      description: 'Dernière lecture réussie de la preuve dans le DNS.'
+                    frequence_min:
+                      type: integer
+                      description: 'Minutes entre deux vérifications.'
+                    dernier_resultat:
+                      type:
+                      - string
+                      - 'null'
+                      description: 'repond, redirige, repond_erreur, ne_repond_pas, certificat_invalide, resolution_echec ou refuse_securite.'
+                    dernier_code:
+                      type:
+                      - integer
+                      - 'null'
+                    derniere_duree_ms:
+                      type:
+                      - integer
+                      - 'null'
+                    derniere_sonde_le:
+                      type:
+                      - string
+                      - 'null'
+                    certificat_expire_le:
+                      type:
+                      - string
+                      - 'null'
+                    incident_depuis:
+                      type:
+                      - string
+                      - 'null'
+                      description: 'Début de l''incident ouvert, s''il y en a un.'
+                    incident_suivi:
+                      type: boolean
+                      description: 'Faux si le site n''est plus vérifié : on ne sait alors pas si l''incident dure.'
+                    disponibilite_30j:
+                      type:
+                      - number
+                      - 'null'
+                      description: 'En pourcentage, sur les vérifications faites. Nulle si moins de la moitié des vérifications prévues ont eu lieu : ne jamais afficher 100 % à la place.'
+                    couverture_30j:
+                      type:
+                      - number
+                      - 'null'
+                      description: 'Part, en pourcentage, des vérifications prévues réellement faites.'
+                    sondes_30j:
+                      type: integer
+                    sondes_prevues_30j:
+                      type: integer
+                    duree_mediane_ms_30j:
+                      type:
+                      - integer
+                      - 'null'
+                    lieu_de_mesure:
+                      type:
+                      - string
+                      - 'null'
+                      description: 'Nul tant que le lieu de mesure n''est pas confirmé.'
+                    peut_gerer:
+                      type: boolean
+                      description: 'Vrai pour un propriétaire ou un administrateur de l''organisation.'
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+  /rpc/ana_incidents_v1:
+    post:
+      operationId: ana_incidents_v1
+      summary: Incidents de disponibilité d'un site sur une période
+      tags:
+      - Lecture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_site
+              - p_du
+              - p_au
+              properties:
+                p_site:
+                  type: string
+                p_du:
+                  type: string
+                  format: date
+                p_au:
+                  type: string
+                  format: date
+      responses:
+        '200':
+          description: Lignes rendues.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    debut:
+                      type: string
+                    fin:
+                      type:
+                      - string
+                      - 'null'
+                      description: 'Nulle si l''incident est ouvert.'
+                    duree_min:
+                      type: integer
+                    cause:
+                      type: string
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+  /rpc/ana_disponibilite_jours_v1:
+    post:
+      operationId: ana_disponibilite_jours_v1
+      summary: Disponibilité, couverture et temps de réponse par jour (UTC), sans trou
+      tags:
+      - Lecture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_site
+              - p_du
+              - p_au
+              properties:
+                p_site:
+                  type: string
+                p_du:
+                  type: string
+                  format: date
+                p_au:
+                  type: string
+                  format: date
+      responses:
+        '200':
+          description: Lignes rendues.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    jour:
+                      type: string
+                    prevues:
+                      type: integer
+                    faites:
+                      type: integer
+                    reussites:
+                      type: integer
+                    echecs:
+                      type: integer
+                    duree_mediane_ms:
+                      type:
+                      - integer
+                      - 'null'
+                      description: 'Médiane des vérifications réussies.'
+                    etat:
+                      type: string
+                      description: 'ok, incident, partiel ou non_observe.'
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+  /rpc/ana_surveillance_demander_v1:
+    post:
+      operationId: ana_surveillance_demander_v1
+      summary: Demande (ou relance) la surveillance d'un site ; rend l'enregistrement DNS TXT à publier
+      tags:
+      - Réglages
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_site
+              properties:
+                p_site:
+                  type: string
+      responses:
+        '200':
+          description: Lignes rendues.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    enregistrement:
+                      type: string
+                    valeur:
+                      type: string
+        '400':
+          $ref: '#/components/responses/Refus'
+        '401':
+          $ref: '#/components/responses/Refus'
+        '403':
+          $ref: '#/components/responses/Refus'
+  /rpc/ana_surveillance_retirer_v1:
+    post:
+      operationId: ana_surveillance_retirer_v1
+      summary: Arrête la surveillance d'un site
+      tags:
+      - Réglages
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - p_site
+              properties:
+                p_site:
+                  type: string
+      responses:
+        '200':
+          description: Fait.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    {}
         '400':
           $ref: '#/components/responses/Refus'
         '401':

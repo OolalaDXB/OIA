@@ -198,6 +198,7 @@ export function VueAnalytics({ maintenant }: { maintenant?: Date }) {
         <button type="button" onClick={exporter} disabled={charge || serie.length === 0} className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm disabled:opacity-50">Exporter en CSV</button>
         <Link to="/analytics/portefeuille" className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm">Portefeuille</Link>
         <Link to="/analytics/qualite" className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm">Qualité de collecte</Link>
+        <Link to="/analytics/disponibilite" className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm">Disponibilité</Link>
         <Link to="/analytics/reglages" className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm">Sites et installation</Link>
       </div>
     </div>

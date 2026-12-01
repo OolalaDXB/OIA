@@ -28,6 +28,7 @@ import { Route as TendersRouteImport } from './routes/tenders'
 import { Route as TrainingRouteImport } from './routes/training'
 import { Route as VenturesRouteImport } from './routes/ventures'
 import { Route as VisibilityRouteImport } from './routes/visibility'
+import { Route as AnalyticsDisponibiliteRouteImport } from './routes/analytics_.disponibilite'
 import { Route as AnalyticsPortefeuilleRouteImport } from './routes/analytics_.portefeuille'
 import { Route as AnalyticsQualiteRouteImport } from './routes/analytics_.qualite'
 import { Route as AnalyticsReglagesRouteImport } from './routes/analytics_.reglages'
@@ -134,6 +135,11 @@ const VisibilityRoute = VisibilityRouteImport.update({
   path: '/visibility',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AnalyticsDisponibiliteRoute = AnalyticsDisponibiliteRouteImport.update({
+  id: '/analytics_/disponibilite',
+  path: '/analytics/disponibilite',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AnalyticsPortefeuilleRoute = AnalyticsPortefeuilleRouteImport.update({
   id: '/analytics_/portefeuille',
   path: '/analytics/portefeuille',
@@ -205,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/training': typeof TrainingRoute
   '/ventures': typeof VenturesRoute
   '/visibility': typeof VisibilityRouteWithChildren
+  '/analytics/disponibilite': typeof AnalyticsDisponibiliteRoute
   '/analytics/portefeuille': typeof AnalyticsPortefeuilleRoute
   '/analytics/qualite': typeof AnalyticsQualiteRoute
   '/analytics/reglages': typeof AnalyticsReglagesRoute
@@ -234,6 +241,7 @@ export interface FileRoutesByTo {
   '/tenders': typeof TendersRoute
   '/training': typeof TrainingRoute
   '/ventures': typeof VenturesRoute
+  '/analytics/disponibilite': typeof AnalyticsDisponibiliteRoute
   '/analytics/portefeuille': typeof AnalyticsPortefeuilleRoute
   '/analytics/qualite': typeof AnalyticsQualiteRoute
   '/analytics/reglages': typeof AnalyticsReglagesRoute
@@ -266,6 +274,7 @@ export interface FileRoutesById {
   '/training': typeof TrainingRoute
   '/ventures': typeof VenturesRoute
   '/visibility': typeof VisibilityRouteWithChildren
+  '/analytics_/disponibilite': typeof AnalyticsDisponibiliteRoute
   '/analytics_/portefeuille': typeof AnalyticsPortefeuilleRoute
   '/analytics_/qualite': typeof AnalyticsQualiteRoute
   '/analytics_/reglages': typeof AnalyticsReglagesRoute
@@ -299,6 +308,7 @@ export interface FileRouteTypes {
     | '/training'
     | '/ventures'
     | '/visibility'
+    | '/analytics/disponibilite'
     | '/analytics/portefeuille'
     | '/analytics/qualite'
     | '/analytics/reglages'
@@ -328,6 +338,7 @@ export interface FileRouteTypes {
     | '/tenders'
     | '/training'
     | '/ventures'
+    | '/analytics/disponibilite'
     | '/analytics/portefeuille'
     | '/analytics/qualite'
     | '/analytics/reglages'
@@ -359,6 +370,7 @@ export interface FileRouteTypes {
     | '/training'
     | '/ventures'
     | '/visibility'
+    | '/analytics_/disponibilite'
     | '/analytics_/portefeuille'
     | '/analytics_/qualite'
     | '/analytics_/reglages'
@@ -391,6 +403,7 @@ export interface RootRouteChildren {
   TrainingRoute: typeof TrainingRoute
   VenturesRoute: typeof VenturesRoute
   VisibilityRoute: typeof VisibilityRouteWithChildren
+  AnalyticsDisponibiliteRoute: typeof AnalyticsDisponibiliteRoute
   AnalyticsPortefeuilleRoute: typeof AnalyticsPortefeuilleRoute
   AnalyticsQualiteRoute: typeof AnalyticsQualiteRoute
   AnalyticsReglagesRoute: typeof AnalyticsReglagesRoute
@@ -533,6 +546,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VisibilityRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/analytics_/disponibilite': {
+      id: '/analytics_/disponibilite'
+      path: '/analytics/disponibilite'
+      fullPath: '/analytics/disponibilite'
+      preLoaderRoute: typeof AnalyticsDisponibiliteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/analytics_/portefeuille': {
       id: '/analytics_/portefeuille'
       path: '/analytics/portefeuille'
@@ -656,6 +676,7 @@ const rootRouteChildren: RootRouteChildren = {
   TrainingRoute: TrainingRoute,
   VenturesRoute: VenturesRoute,
   VisibilityRoute: VisibilityRouteWithChildren,
+  AnalyticsDisponibiliteRoute: AnalyticsDisponibiliteRoute,
   AnalyticsPortefeuilleRoute: AnalyticsPortefeuilleRoute,
   AnalyticsQualiteRoute: AnalyticsQualiteRoute,
   AnalyticsReglagesRoute: AnalyticsReglagesRoute,

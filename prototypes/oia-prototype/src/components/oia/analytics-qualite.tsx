@@ -5,7 +5,7 @@ import { Section, Statut } from "@/components/oia/ui";
 import { useOiaAuth } from "@/lib/oia-auth";
 import {
   ACTION_REJET, AnalyticsIndisponible, couverture30j, diagnostiquer, etatCollecteDemo, ilYA, LIBELLE_INSTALLATION, LIBELLE_STATUT, lireEtatCollecte, lireQualite, lireSerie, lireSites,
-  jusquAujourdhui, nombre, qualiteDemo, rejetsParMotif, serieDemo, sitesDemo, type Constat,
+  jusquAujourdhui, nombre, qualiteDemo, refusComparables, rejetsParMotif, serieDemo, sitesDemo, type Constat,
 } from "@/lib/donnees/analytics";
 
 export const MENTION_COMPTEURS = "Cet écran ne montre que des compteurs et des dates. Aucun événement individuel, aucune adresse, aucun identifiant de visiteur.";
@@ -62,7 +62,8 @@ export function VueQualiteCollecte({ maintenant = new Date() }: { maintenant?: D
   const mesures = jours.filter((j) => j.etat === "mesure").length;
   const absents = jours.filter((j) => j.etat === "absent").length;
   const total = etat.acceptes_7j + etat.refuses_7j;
-  const partAcceptes = total > 0 ? Math.round((etat.acceptes_7j / total) * 100) : null;
+  const comparable = refusComparables(etat);
+  const partAcceptes = comparable && total > 0 ? Math.round((etat.acceptes_7j / total) * 100) : null;
   const env = etat.arrondi ? "≈ " : "";
   const partQuota = etat.quota_mensuel ? Math.min(100, Math.round((etat.quota_utilise / etat.quota_mensuel) * 100)) : null;
 
@@ -75,6 +76,7 @@ export function VueQualiteCollecte({ maintenant = new Date() }: { maintenant?: D
       <div className="ml-auto flex flex-wrap gap-2">
         <Link to="/analytics" className={lien}>Statistiques</Link>
         <Link to="/analytics/portefeuille" className={lien}>Portefeuille</Link>
+        <Link to="/analytics/disponibilite" className={lien}>Disponibilité</Link>
         <Link to="/analytics/reglages" className={lien}>Sites et installation</Link>
       </div>
     </div>
@@ -100,12 +102,15 @@ export function VueQualiteCollecte({ maintenant = new Date() }: { maintenant?: D
     <Section titre="Envois des 7 derniers jours" aside={<span className="text-xs text-tertiary">Acceptés et écartés</span>}>
       {total === 0 ? <p className="text-sm text-muted-foreground" data-aucun-envoi>Aucun envoi reçu sur les 7 derniers jours.</p> : <div className="grid gap-5">
         <div>
-          <div className="flex h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${partAcceptes} % des envois acceptés, ${100 - partAcceptes!} % écartés`} data-barre>
-            <div className="h-full bg-ok" style={{ width: `${partAcceptes}%` }} /><div className="h-full bg-warn" style={{ width: `${100 - partAcceptes!}%` }} /></div>
+          {partAcceptes !== null && <div className="flex h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${partAcceptes} % des envois acceptés, ${100 - partAcceptes} % écartés`} data-barre>
+            <div className="h-full bg-ok" style={{ width: `${partAcceptes}%` }} /><div className="h-full bg-warn" style={{ width: `${100 - partAcceptes}%` }} /></div>}
           <div className="mt-2 flex flex-wrap justify-between gap-2 text-sm">
-            <p data-acceptes><span className="num">{env}{nombre(etat.acceptes_7j)}</span> <span className="text-muted-foreground">acceptés ({partAcceptes} %)</span></p>
+            <p data-acceptes><span className="num">{env}{nombre(etat.acceptes_7j)}</span> <span className="text-muted-foreground">acceptés{partAcceptes !== null ? ` (${partAcceptes} %)` : ""}</span></p>
             <p data-refuses><span className="num">{nombre(etat.refuses_7j)}</span> <span className="text-muted-foreground">écartés</span></p>
           </div>
+          {!comparable && <p className="mt-2 text-xs text-tertiary" data-rapport-masque>{etat.refus_homogenes === false
+            ? "Le décompte des envois écartés vient de changer de règle (il suit désormais le jour du site, comme les envois acceptés). Pendant sept jours, les deux nombres ne portent pas exactement sur les mêmes journées : leur rapport n'est pas affiché."
+            : "Les deux nombres ne portent pas forcément sur les mêmes journées : leur rapport n'est pas affiché."}</p>}
           {etat.arrondi && <p className="mt-1 text-xs text-tertiary" data-arrondi>Site en mode essentiel : le nombre d'envois acceptés est arrondi à la dizaine, et les heures sont données à l'heure près.</p>}
         </div>
         {rejets.length > 0 && <ul className="grid gap-3 text-sm" data-motifs>{rejets.map((r) => <li key={r.motif} data-motif={r.motif} className="grid gap-1 border-t border-border pt-3">

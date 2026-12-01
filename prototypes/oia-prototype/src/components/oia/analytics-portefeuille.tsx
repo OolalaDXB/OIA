@@ -70,7 +70,7 @@ export function VuePortefeuille({ maintenant = new Date() }: { maintenant?: Date
         <select aria-label="Organisation" value={organisation} onChange={(e) => setOrganisation(e.target.value)} className="min-h-11 rounded-md border border-border bg-background px-3 text-sm text-foreground">
           <option value="">Toutes</option>{organisations.map(([id, nom]) => <option key={id} value={id}>{nom}</option>)}</select></label>}
       <div role="group" aria-label="Période" className="flex gap-1.5">{PERIODES.map((x) => <button key={x.id} type="button" aria-pressed={jours === x.jours} onClick={() => setJours(x.jours)} className={`inline-flex min-h-11 items-center rounded-md px-3 text-sm ${jours === x.jours ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{x.label}</button>)}</div>
-      <div className="ml-auto flex flex-wrap gap-2"><Link to="/analytics" className={lien}>Statistiques d'un site</Link><Link to="/analytics/qualite" className={lien}>Qualité de collecte</Link></div>
+      <div className="ml-auto flex flex-wrap gap-2"><Link to="/analytics" className={lien}>Statistiques d'un site</Link><Link to="/analytics/qualite" className={lien}>Qualité de collecte</Link><Link to="/analytics/disponibilite" className={lien}>Disponibilité</Link></div>
     </div>
 
     <div className="grid gap-4 sm:grid-cols-3">

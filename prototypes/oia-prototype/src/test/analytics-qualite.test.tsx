@@ -21,7 +21,7 @@ const M = new Date("2026-11-30T12:00:00Z");
 const site = (o: Partial<SiteAnalytics> = {}): SiteAnalytics => ({ site_id: "site-a", domaines: ["exemple-a.test"], mode: "avance", statut_script: "verifie", dernier_evenement_le: null, bascule_le: null, cle_publique: "cle", ...o });
 const etat = (o: Partial<EtatCollecteSite> = {}): EtatCollecteSite => ({
   statut_script: "verifie", dernier_evenement_le: "2026-11-30T11:58:00Z", collecte_ouverte: true, raison_fermeture: null,
-  acceptes_aujourdhui: 120, acceptes_7j: 900, refuses_aujourdhui: 4, refuses_7j: 100, arrondi: false,
+  acceptes_aujourdhui: 120, acceptes_7j: 900, refuses_aujourdhui: 4, refuses_7j: 100, arrondi: false, refus_homogenes: true,
   dernier_calcul_le: "2026-11-30T11:55:00Z", jours_en_attente: 0, attente_depuis: null, calcul_en_erreur: false,
   quota_utilise: 2000, quota_mensuel: 10000, quota_atteint: false, plafond_minute: 600, jours_mesures_30j: 12, premier_jour_mesure: "2026-11-19", ...o,
 });
@@ -180,5 +180,33 @@ describe("qualité de collecte : écran", () => {
     expect(container.querySelectorAll("[data-tuile]")).toHaveLength(4);
     expect(container.querySelectorAll("[data-motif]").length).toBeGreaterThan(0);
     expect(container.querySelectorAll('[data-etat="mesure"]')).toHaveLength(30);
+  });
+});
+
+describe("qualité de collecte : rapport acceptés / écartés (contrat 1.4.0)", () => {
+  it("comptes comparables : pourcentage et barre ; changement de règle en cours ou champ absent : nombres seuls, sans rapport, et c'est dit", () => {
+    poser();
+    render(<VueQualiteCollecte maintenant={M} />);
+    expect(document.querySelector("[data-barre]")).toBeTruthy();
+    expect(document.querySelector("[data-acceptes]")?.textContent).toContain("(90 %)");
+    expect(document.querySelector("[data-rapport-masque]")).toBeNull();
+    cleanup();
+    poser({ "analytics-etat-collecte": { data: etat({ refus_homogenes: false }) } });
+    render(<VueQualiteCollecte maintenant={M} />);
+    expect(document.querySelector("[data-barre]")).toBeNull();
+    expect(document.querySelector("[data-acceptes]")?.textContent).not.toContain("%");
+    expect(document.querySelector("[data-refuses]")?.textContent).toContain("100");
+    expect(document.querySelector("[data-rapport-masque]")?.textContent).toContain("vient de changer de règle");
+    cleanup();
+    const { refus_homogenes: _absent, ...ancien } = etat();
+    poser({ "analytics-etat-collecte": { data: ancien } });
+    render(<VueQualiteCollecte maintenant={M} />);
+    expect(document.querySelector("[data-barre]")).toBeNull();
+    expect(document.querySelector("[data-rapport-masque]")?.textContent).toBe("Les deux nombres ne portent pas forcément sur les mêmes journées : leur rapport n'est pas affiché.");
+  });
+  it("le constat « plus de la moitié des envois sont écartés » n'est posé que sur des comptes comparables", () => {
+    const codes = (o: Partial<EtatCollecteSite>) => diagnostiquer({ ...etat(), ...o }, M).map((c) => c.code);
+    expect(codes({ acceptes_7j: 100, refuses_7j: 101 })).toEqual(["beaucoup_de_refus"]);
+    expect(codes({ acceptes_7j: 100, refuses_7j: 101, refus_homogenes: false })).toEqual(["tout_va_bien"]);
   });
 });

@@ -257,7 +257,15 @@ export type EtatCollecteSite = {
   dernier_calcul_le: string | null; jours_en_attente: number; attente_depuis: string | null; calcul_en_erreur: boolean;
   quota_utilise: number; quota_mensuel: number | null; quota_atteint: boolean | null; plafond_minute: number;
   jours_mesures_30j: number; premier_jour_mesure: string | null;
+  /**
+   * Vrai si acceptés et écartés des sept jours sont comptés sur les mêmes journées (contrat 1.4.0).
+   * Faux pendant la semaine qui suit le changement de décompte des refus. ABSENT sur une base qui
+   * n'a pas encore ce champ : on ne suppose alors rien, et le rapport n'est pas affiché.
+   */
+  refus_homogenes?: boolean;
 };
+/** Le rapport écartés / acceptés n'a de sens que si les deux sont comptés sur les mêmes journées. */
+export const refusComparables = (e: { refus_homogenes?: boolean }) => e.refus_homogenes === true;
 export const lireEtatCollecte = async (site: string, c: ClientRpc = defaut) => (await appeler<EtatCollecteSite[]>("ana_etat_collecte_v1", { p_site: site }, c))[0] ?? null;
 
 export type Niveau = "conforme" | "verifier" | "bloquant";
@@ -267,7 +275,7 @@ const MINUTE = 60_000;
  * Lit l'état d'un site et rend les constats, du plus grave au moins grave. Le premier est le verdict.
  * Règles simples et explicables, sans seuil caché : chaque constat dit ce qui est observé et quoi faire.
  */
-export type EtatPourDiagnostic = Pick<EtatCollecteSite, "statut_script" | "dernier_evenement_le" | "collecte_ouverte" | "raison_fermeture" | "acceptes_7j" | "refuses_7j" | "arrondi" | "jours_en_attente" | "attente_depuis" | "calcul_en_erreur" | "quota_utilise" | "quota_mensuel" | "quota_atteint">;
+export type EtatPourDiagnostic = Pick<EtatCollecteSite, "statut_script" | "dernier_evenement_le" | "collecte_ouverte" | "raison_fermeture" | "acceptes_7j" | "refuses_7j" | "arrondi" | "jours_en_attente" | "attente_depuis" | "calcul_en_erreur" | "quota_utilise" | "quota_mensuel" | "quota_atteint"> & { refus_homogenes?: boolean };
 export function diagnostiquer(e: EtatPourDiagnostic, maintenant: Date = new Date()): Constat[] {
   const c: Constat[] = [];
   const depuis = (i: string | null) => i ? maintenant.getTime() - new Date(i).getTime() : null;
@@ -279,7 +287,7 @@ export function diagnostiquer(e: EtatPourDiagnostic, maintenant: Date = new Date
   const attente = depuis(e.attente_depuis);
   if (!e.calcul_en_erreur && e.jours_en_attente > 0 && attente !== null && attente > 30 * MINUTE) c.push({ code: "calcul_en_retard", niveau: "verifier", titre: "Statistiques en retard", detail: `Des événements reçus ${ilYA(e.attente_depuis, maintenant, e.arrondi)} ne sont pas encore dans les statistiques.`, action: "Le calcul passe toutes les cinq minutes. Si le retard dure, le signaler au support." });
   const total = e.acceptes_7j + e.refuses_7j;
-  if (total >= 20 && e.refuses_7j / total > 0.5) c.push({ code: "beaucoup_de_refus", niveau: "verifier", titre: "Plus de la moitié des envois sont écartés", detail: `${e.refuses_7j.toLocaleString("fr-FR")} envois écartés sur 7 jours, pour ${e.arrondi ? "environ " : ""}${e.acceptes_7j.toLocaleString("fr-FR")} acceptés.`, action: "Regarder les motifs ci-dessous : chacun indique quoi corriger." });
+  if (refusComparables(e) && total >= 20 && e.refuses_7j / total > 0.5) c.push({ code: "beaucoup_de_refus", niveau: "verifier", titre: "Plus de la moitié des envois sont écartés", detail: `${e.refuses_7j.toLocaleString("fr-FR")} envois écartés sur 7 jours, pour ${e.arrondi ? "environ " : ""}${e.acceptes_7j.toLocaleString("fr-FR")} acceptés.`, action: "Regarder les motifs ci-dessous : chacun indique quoi corriger." });
   if (e.quota_mensuel && !e.quota_atteint && e.quota_utilise / e.quota_mensuel >= 0.8) c.push({ code: "quota_proche", niveau: "verifier", titre: "Quota mensuel bientôt atteint", detail: `${Math.round((e.quota_utilise / e.quota_mensuel) * 100)} % du quota du mois est utilisé.`, action: "Prévoir une offre supérieure avant la fin du mois." });
   if (c.length === 0) c.push({ code: "tout_va_bien", niveau: "conforme", titre: "La mesure fonctionne", detail: `Dernier événement reçu ${ilYA(e.dernier_evenement_le, maintenant, e.arrondi)}.`, action: null });
   const ordre: Niveau[] = ["bloquant", "verifier", "conforme"];
@@ -318,7 +326,7 @@ export function couverture30j(serie: JourSerie[], premier: string | null, mainte
 /** Démonstration : un site sain, avec des instants proches de maintenant. */
 export const etatCollecteDemo = (maintenant: Date = new Date()): EtatCollecteSite => ({
   statut_script: "verifie", dernier_evenement_le: new Date(maintenant.getTime() - 20_000).toISOString(), collecte_ouverte: true, raison_fermeture: null,
-  acceptes_aujourdhui: 1840, acceptes_7j: 12960, refuses_aujourdhui: 61, refuses_7j: 798, arrondi: false,
+  acceptes_aujourdhui: 1840, acceptes_7j: 12960, refuses_aujourdhui: 61, refuses_7j: 798, arrondi: false, refus_homogenes: true,
   dernier_calcul_le: new Date(maintenant.getTime() - 3 * 60_000).toISOString(), jours_en_attente: 0, attente_depuis: null, calcul_en_erreur: false,
   quota_utilise: 41200, quota_mensuel: 100000, quota_atteint: false, plafond_minute: 600, jours_mesures_30j: 30, premier_jour_mesure: null,
 });
@@ -355,7 +363,7 @@ export function resumerPortefeuille(lignes: LignePortefeuille[], maintenant: Dat
     const constats = diagnostiquer(l, maintenant);
     const envois = l.acceptes_7j + l.refuses_7j;
     const comparable = (l.etat === "exact" || l.etat === "arrondi") && (l.etat_avant === "exact" || l.etat_avant === "arrondi");
-    return { ...l, constats, verdict: constats[0]!, evolution: comparable ? evolution(l.visites_avant, l.visites) : null, partAcceptes: envois > 0 ? l.acceptes_7j / envois : null };
+    return { ...l, constats, verdict: constats[0]!, evolution: comparable ? evolution(l.visites_avant, l.visites) : null, partAcceptes: refusComparables(l) && envois > 0 ? l.acceptes_7j / envois : null };
   });
   const rendus = sites.filter((s) => (s.etat === "exact" || s.etat === "arrondi" || s.etat === "aucune") && s.visites !== null);
   const somme = (cle: "visites" | "pages_vues") => rendus.length === 0 ? null : rendus.reduce((t, s) => t + (s[cle] ?? 0), 0);
@@ -380,7 +388,7 @@ export function trierPortefeuille(sites: SitePortefeuille[], tri: TriPortefeuill
 /** Démonstration : cinq sites fictifs, dont un muet, un en retard de calcul et un sans mesure. */
 export function portefeuilleDemo(maintenant: Date = new Date(), jours = 30): LignePortefeuille[] {
   const il = (minutes: number) => new Date(maintenant.getTime() - minutes * 60_000).toISOString();
-  const base = { organisation_id: "atelier", organisation: "Atelier Ardoise", mode: "avance" as const, arrondi: false, collecte_ouverte: true, raison_fermeture: null, jours_en_attente: 0, attente_depuis: null, calcul_en_erreur: false, quota_utilise: 41200, quota_mensuel: 100000, quota_atteint: false, jours_periode: jours, jours_mesures: jours, etat: "exact" as Etat, etat_avant: "exact" as Etat, statut_script: "verifie" as const, dernier_calcul_le: il(3) };
+  const base = { organisation_id: "atelier", organisation: "Atelier Ardoise", mode: "avance" as const, arrondi: false, collecte_ouverte: true, raison_fermeture: null, jours_en_attente: 0, attente_depuis: null, calcul_en_erreur: false, quota_utilise: 41200, quota_mensuel: 100000, quota_atteint: false, refus_homogenes: true, jours_periode: jours, jours_mesures: jours, etat: "exact" as Etat, etat_avant: "exact" as Etat, statut_script: "verifie" as const, dernier_calcul_le: il(3) };
   return [
     { ...base, site_id: "studio-ardoise", domaine: "studio-ardoise.exemple", visites: 18420, pages_vues: 41260, visiteurs_quotidiens_cumules: 15840, visites_avant: 16900, dernier_evenement_le: il(1), acceptes_7j: 12960, refuses_7j: 798 },
     { ...base, site_id: "boutique-ardoise", domaine: "boutique.studio-ardoise.exemple", visites: 6210, pages_vues: 19870, visiteurs_quotidiens_cumules: 5120, visites_avant: 7480, dernier_evenement_le: il(2), acceptes_7j: 5210, refuses_7j: 240 },
@@ -428,5 +436,99 @@ export function anomaliesDemo(per: Periode): LigneAnomalie[] {
   return reelle.map((j, i) => {
     const f = ecartDemo(i, reelle.length), ref = ordinaire[i]!.visites ?? 0, visites = j.visites ?? 0;
     return { jour: j.jour, visites, reference: ref, ecart: ref ? (visites - ref) / ref : null, sens: f > 1 ? "hausse" : f < 1 ? "baisse" : null, seuil: Math.round(ref * 0.3), jours_reference: 8, juge: true, motif_non_juge: null, arrondi: false };
+  });
+}
+
+// ---------------------------------------------------------------- disponibilité (surveillance du site)
+/** État de la surveillance d'un site (contrat ana_surveillance_v1). Rien du contenu des pages, aucune donnée de visiteur. */
+export type ResultatSonde = "repond" | "repond_erreur" | "redirige" | "ne_repond_pas" | "certificat_invalide" | "resolution_echec" | "refuse_securite";
+export type EtatSurveillance = {
+  etat: "non_demandee" | "fermee" | "preuve_attendue" | "en_pause" | "hors_offre" | "active";
+  domaine: string | null; enregistrement: string | null; valeur: string | null; preuve_verifiee_le: string | null; preuve_vue_le: string | null;
+  frequence_min: number; dernier_resultat: ResultatSonde | null; dernier_code: number | null; derniere_duree_ms: number | null; derniere_sonde_le: string | null;
+  certificat_expire_le: string | null; incident_depuis: string | null; incident_suivi: boolean;
+  /** Nulle si moins de la moitié des vérifications prévues ont eu lieu : on n'annonce pas une disponibilité sur une observation partielle. */
+  disponibilite_30j: number | null;
+  /** Part des vérifications prévues réellement faites. Nulle si rien n'était encore prévu. */
+  couverture_30j: number | null; sondes_30j: number; sondes_prevues_30j: number; duree_mediane_ms_30j: number | null;
+  /** Nul tant que le lieu de mesure n'est pas confirmé. */
+  lieu_de_mesure: string | null; peut_gerer: boolean;
+};
+export type Incident = { debut: string; fin: string | null; duree_min: number; cause: ResultatSonde };
+export type JourDisponibilite = { jour: string; prevues: number; faites: number; reussites: number; echecs: number; duree_mediane_ms: number | null; etat: "ok" | "incident" | "partiel" | "non_observe" };
+export type PreuveDns = { enregistrement: string; valeur: string };
+export const lireSurveillance = async (site: string, c: ClientRpc = defaut) => (await appeler<EtatSurveillance[]>("ana_surveillance_v1", { p_site: site }, c))[0] ?? null;
+export const lireIncidents = (site: string, per: Periode, c: ClientRpc = defaut) => appeler<Incident[]>("ana_incidents_v1", { p_site: site, p_du: per.du, p_au: per.au }, c);
+export const lireDisponibiliteJours = (site: string, per: Periode, c: ClientRpc = defaut) => appeler<JourDisponibilite[]>("ana_disponibilite_jours_v1", { p_site: site, p_du: per.du, p_au: per.au }, c);
+export const demanderSurveillance = async (site: string, c: ClientRpc = defaut) => (await appeler<PreuveDns[]>("ana_surveillance_demander_v1", { p_site: site }, c))[0] ?? null;
+export const retirerSurveillance = (site: string, c: ClientRpc = defaut) => appeler<null>("ana_surveillance_retirer_v1", { p_site: site }, c);
+
+export const LIBELLE_SONDE: Record<ResultatSonde, string> = {
+  repond: "Le site répond", redirige: "Le site répond (redirection)", repond_erreur: "Le site répond avec une erreur", ne_repond_pas: "Le site ne répond pas",
+  certificat_invalide: "Certificat de sécurité invalide", resolution_echec: "Nom de domaine introuvable", refuse_securite: "Vérification refusée par sécurité",
+};
+export const LIBELLE_JOUR_DISPO: Record<JourDisponibilite["etat"], string> = { ok: "aucun échec", incident: "au moins un échec", partiel: "observation partielle", non_observe: "non observé" };
+const EN_PANNE: ResultatSonde[] = ["ne_repond_pas", "repond_erreur", "certificat_invalide", "resolution_echec"];
+/** Jours entiers avant l'expiration du certificat ; négatif s'il est expiré ; null si la date est inconnue. */
+export const joursAvantExpiration = (expire: string | null, maintenant: Date = new Date()) => expire ? Math.floor((new Date(expire).getTime() - maintenant.getTime()) / 86_400_000) : null;
+/** Durée lisible d'un incident : jamais plus précise que l'intervalle entre deux vérifications. */
+export function dureeIncident(minutes: number): string {
+  if (minutes < 1) return "moins d'une minute";
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
+  return `${Math.floor(minutes / 1440)} j ${Math.floor((minutes % 1440) / 60)} h`;
+}
+/** Disponibilité affichée : deux décimales, et jamais « 100 % » s'il y a eu un seul échec ou si la couverture est incomplète. */
+export function texteDisponibilite(e: Pick<EtatSurveillance, "disponibilite_30j" | "couverture_30j">): string {
+  if (e.disponibilite_30j === null) return "—";
+  const plein = e.disponibilite_30j >= 100 && (e.couverture_30j ?? 0) >= 99;
+  const v = plein ? 100 : Math.min(e.disponibilite_30j, 99.99);
+  return `${v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %`;
+}
+/**
+ * Verdict de disponibilité, du plus grave au moins grave. Mêmes règles que la qualité de collecte :
+ * chaque constat dit ce qui est observé et quoi faire. Un incident n'existe qu'après deux échecs de
+ * suite (règle du moteur) : un échec isolé est « à regarder », pas une panne.
+ */
+export function diagnostiquerDisponibilite(e: EtatSurveillance, maintenant: Date = new Date()): Constat[] {
+  const c: Constat[] = [];
+  const gerer = (texte: string) => e.peut_gerer ? texte : "Demander à un propriétaire ou à un administrateur de l'organisation.";
+  if (e.etat === "non_demandee") return [{ code: "non_demandee", niveau: "verifier", titre: "Ce site n'est pas surveillé", detail: "Personne n'est prévenu si le site cesse de répondre.", action: gerer("Activer la surveillance ci-dessous, puis publier l'enregistrement indiqué chez votre gestionnaire de nom de domaine.") }];
+  if (e.etat === "fermee") return [{ code: "fermee", niveau: "verifier", titre: "La surveillance n'est pas encore ouverte", detail: "Le service n'est pas en fonction pour cette organisation : aucune vérification n'est faite.", action: "Demander l'ouverture de la surveillance de disponibilité." }];
+  if (e.etat === "hors_offre") return [{ code: "hors_offre", niveau: "bloquant", titre: "Ce site n'est plus couvert par votre offre", detail: "Votre offre surveille moins de sites que vous n'en avez demandé : celui-ci n'est plus vérifié.", action: gerer("Passer à une offre supérieure, ou arrêter la surveillance d'un autre site.") }];
+  if (e.etat === "preuve_attendue") return [{ code: "preuve_attendue", niveau: "bloquant", titre: "Preuve de propriété attendue", detail: "Nous ne vérifions un site qu'après avoir lu, dans son DNS, la preuve que vous l'administrez. Elle n'y est pas, n'y est plus, ou n'a pas pu être relue depuis deux jours.", action: "Publier l'enregistrement TXT indiqué ci-dessous. La lecture est refaite chaque heure." }];
+  if (e.etat === "en_pause") c.push({ code: "en_pause", niveau: "bloquant", titre: "Surveillance en pause", detail: "Trois vérifications de suite ont été refusées par sécurité ou n'ont pas trouvé le nom de domaine. Aucune vérification n'est faite tant que la pause dure.", action: gerer("Vérifier que le nom de domaine pointe vers une adresse publique, puis relancer la surveillance ci-dessous.") });
+  const j = joursAvantExpiration(e.certificat_expire_le, maintenant);
+  if (e.incident_depuis && e.incident_suivi) c.push({ code: "incident", niveau: "bloquant", titre: "Le site ne répond plus", detail: `Depuis ${ilYA(e.incident_depuis, maintenant).replace(/^il y a /, "")}. ${e.dernier_resultat ? LIBELLE_SONDE[e.dernier_resultat] : "Dernière vérification en échec"}${e.dernier_code ? ` (code ${e.dernier_code})` : ""}.`, action: "Vérifier l'hébergement du site. L'incident se ferme seul après deux vérifications réussies de suite." });
+  else if (e.incident_depuis) c.push({ code: "incident_non_suivi", niveau: "verifier", titre: "Incident ouvert, mais plus observé", detail: "Le site ne répondait plus à la dernière vérification, et il n'est plus vérifié depuis : nous ne savons pas si la panne dure.", action: "Rétablir la surveillance pour connaître l'état réel du site." });
+  else if (e.etat === "active" && e.dernier_resultat && EN_PANNE.includes(e.dernier_resultat)) c.push({ code: "echec_isole", niveau: "verifier", titre: "La dernière vérification a échoué", detail: `${LIBELLE_SONDE[e.dernier_resultat]}${e.dernier_code ? ` (code ${e.dernier_code})` : ""}. Un échec isolé n'est pas compté comme une panne.`, action: `La prochaine vérification a lieu dans ${e.frequence_min} minutes au plus.` });
+  if (j !== null && j < 0) c.push({ code: "certificat_expire", niveau: "bloquant", titre: "Le certificat de sécurité a expiré", detail: "Les navigateurs affichent un avertissement à vos visiteurs.", action: "Renouveler le certificat chez votre hébergeur." });
+  else if (j !== null && j <= 3) c.push({ code: "certificat_3j", niveau: "bloquant", titre: `Le certificat expire dans ${j} jour${j > 1 ? "s" : ""}`, detail: "Passé ce délai, les navigateurs afficheront un avertissement à vos visiteurs.", action: "Renouveler le certificat dès maintenant chez votre hébergeur." });
+  else if (j !== null && j <= 14) c.push({ code: "certificat_14j", niveau: "verifier", titre: `Le certificat expire dans ${j} jours`, detail: "Le renouvellement est souvent automatique : vérifiez qu'il l'est bien.", action: "Contrôler le renouvellement chez votre hébergeur." });
+  if (e.etat === "active" && !e.derniere_sonde_le) c.push({ code: "pas_encore", niveau: "verifier", titre: "Première vérification à venir", detail: "La preuve de propriété est lue ; aucune vérification n'a encore été faite.", action: null });
+  else if (e.etat === "active" && e.couverture_30j !== null && e.couverture_30j < 50) c.push({ code: "couverture_faible", niveau: "verifier", titre: "Observation trop partielle", detail: `Seules ${e.couverture_30j.toLocaleString("fr-FR")} % des vérifications prévues ont eu lieu : la disponibilité n'est pas annoncée.`, action: "Rien à faire si la surveillance vient de commencer. Sinon, le signaler au support." });
+  if (c.length === 0) c.push({ code: "tout_va_bien", niveau: "conforme", titre: "Le site répond", detail: `Dernière vérification ${ilYA(e.derniere_sonde_le, maintenant)}${e.derniere_duree_ms !== null ? `, réponse en ${e.derniere_duree_ms.toLocaleString("fr-FR")} ms` : ""}.`, action: null });
+  const ordre: Niveau[] = ["bloquant", "verifier", "conforme"];
+  return c.sort((a, b) => ordre.indexOf(a.niveau) - ordre.indexOf(b.niveau));
+}
+/** Démonstration : un site surveillé, sain, avec un incident passé. Les jours, les incidents et l'état racontent la même histoire. */
+export const surveillanceDemo = (maintenant: Date = new Date()): EtatSurveillance => ({
+  etat: "active", domaine: "studio-ardoise.exemple", enregistrement: "_oia-surveillance.studio-ardoise.exemple", valeur: "oia-surveillance=0123456789abcdef0123456789abcdef",
+  preuve_verifiee_le: new Date(maintenant.getTime() - 41 * 86_400_000).toISOString(), preuve_vue_le: new Date(maintenant.getTime() - 5 * 3_600_000).toISOString(), frequence_min: 5,
+  dernier_resultat: "repond", dernier_code: 200, derniere_duree_ms: 184, derniere_sonde_le: new Date(maintenant.getTime() - 2 * 60_000).toISOString(),
+  certificat_expire_le: new Date(maintenant.getTime() - 60_000 + 79 * 86_400_000).toISOString(), incident_depuis: null, incident_suivi: false,
+  disponibilite_30j: 99.98, couverture_30j: 99.7, sondes_30j: 8614, sondes_prevues_30j: 8640, duree_mediane_ms_30j: 184, lieu_de_mesure: null, peut_gerer: true,
+});
+export const incidentsDemo = (maintenant: Date = new Date()): Incident[] => {
+  const debut = Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth(), maintenant.getUTCDate()) - 12 * 86_400_000 + 14 * 3_600_000;
+  return [{ debut: new Date(debut).toISOString(), fin: new Date(debut + 10 * 60_000).toISOString(), duree_min: 10, cause: "ne_repond_pas" }];
+};
+export function joursDisponibiliteDemo(maintenant: Date = new Date()): JourDisponibilite[] {
+  const fin = Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth(), maintenant.getUTCDate());
+  const latence = [187, 165, 192, 240, 181, 175, 184];
+  return Array.from({ length: 30 }, (_, i) => {
+    const incident = i === 17;                                        // il y a 12 jours : celui de incidentsDemo
+    return { jour: new Date(fin - (29 - i) * 86_400_000).toISOString().slice(0, 10), prevues: 288, faites: i === 29 ? 140 : 287, reussites: (i === 29 ? 140 : 287) - (incident ? 2 : 0), echecs: incident ? 2 : 0,
+      duree_mediane_ms: i >= 23 ? latence[i - 23]! : Math.round(178 + 9 * Math.sin(i / 2.3)), etat: incident ? "incident" as const : "ok" as const };
   });
 }

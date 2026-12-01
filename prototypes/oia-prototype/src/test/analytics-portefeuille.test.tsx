@@ -22,7 +22,7 @@ const ligne = (o: Partial<LignePortefeuille> = {}): LignePortefeuille => ({
   site_id: "site-a", organisation_id: "org-a", organisation: "Org A", domaine: "a.test", mode: "avance",
   visites: 1000, pages_vues: 2500, visiteurs_quotidiens_cumules: 800, etat: "exact", arrondi: false, jours_mesures: 30, jours_periode: 30, visites_avant: 800, etat_avant: "exact",
   statut_script: "verifie", dernier_evenement_le: "2026-11-30T11:58:00Z", collecte_ouverte: true, raison_fermeture: null,
-  acceptes_7j: 900, refuses_7j: 100, dernier_calcul_le: "2026-11-30T11:55:00Z", jours_en_attente: 0, attente_depuis: null, calcul_en_erreur: false,
+  acceptes_7j: 900, refuses_7j: 100, refus_homogenes: true, dernier_calcul_le: "2026-11-30T11:55:00Z", jours_en_attente: 0, attente_depuis: null, calcul_en_erreur: false,
   quota_utilise: 2000, quota_mensuel: 10000, quota_atteint: false, ...o,
 });
 const poser = (lignes: LignePortefeuille[] | undefined, autre: Reponse = {}) => { contexte.reponses = { "analytics-portefeuille": { data: lignes, ...autre } }; };

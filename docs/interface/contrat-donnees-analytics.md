@@ -128,3 +128,18 @@ Le service ne rend aucun total entre sites. L'interface additionne les visites e
 ## Journées inhabituelles
 
 `ana_anomalies_v1` rend une ligne par journée complète de la période (la journée en cours est exclue). Les visites de la journée, telles que les rend `ana_serie_v1`, sont comparées à la médiane des mêmes jours de semaine sur les huit semaines précédentes. `juge` est faux, avec son `motif_non_juge`, quand la journée n'est pas mesurée (`jour_non_mesure`), quand son effectif est masqué (`effectif_insuffisant`) ou quand moins de quatre journées comparables sont disponibles (`reference_insuffisante`). `sens` vaut `hausse` ou `baisse` quand l'écart dépasse `seuil`, le plus grand de trois termes : trois fois la dispersion habituelle de ces journées, 30 % de la référence, deux pas d'arrondi du site. Sinon `sens` est vide. Le calcul est déterministe ; il signale une journée à regarder et ne dit rien de sa cause.
+
+## Rapport entre envois acceptés et écartés (1.4.0)
+
+`ana_etat_collecte_v1` rend `refus_homogenes`. Les envois écartés d'un site sont comptés au jour civil du site, comme les envois acceptés ; ceux d'avant ce changement l'étaient en UTC et ne sont pas recalculés. `refus_homogenes` vaut faux tant que les sept jours lus touchent le jour du changement. L'interface n'affiche le rapport écartés / acceptés, et n'en tire le constat « plus de la moitié des envois sont écartés », que si le champ vaut vrai. Si le champ est absent, elle ne suppose rien : les deux nombres s'affichent, sans rapport.
+
+## Disponibilité d'un site (1.4.0)
+
+Cinq fonctions. `ana_surveillance_v1` rend l'état en une ligne, `ana_incidents_v1` les incidents d'une période, `ana_disponibilite_jours_v1` une ligne par jour sans trou. `ana_surveillance_demander_v1` et `ana_surveillance_retirer_v1` sont réservées aux propriétaires et administrateurs ; `peut_gerer` dit à l'interface si l'appelant en fait partie.
+
+- Un site n'est vérifié qu'après lecture, dans son DNS, de l'enregistrement TXT rendu par `ana_surveillance_demander_v1`. Tant qu'elle manque, `etat` vaut `preuve_attendue`.
+- `etat` vaut `fermee` quand le service n'est pas ouvert pour l'organisation, `en_pause` après plusieurs vérifications refusées ou sans résolution du nom, `hors_offre` quand l'offre ne couvre plus ce site.
+- Un incident est ouvert après deux vérifications en échec de suite et fermé après deux réussites de suite. `incident_suivi` est faux quand le site n'est plus vérifié : l'interface écrit alors que l'incident n'est plus observé, pas qu'il est en cours.
+- `disponibilite_30j` est calculée sur les vérifications faites et reste nulle si moins de la moitié des vérifications prévues ont eu lieu. `couverture_30j` est toujours donnée avec elle. L'interface n'écrit jamais « 100 % » s'il y a eu un échec ou si la couverture est incomplète.
+- `lieu_de_mesure` est nul tant que le lieu n'est pas confirmé ; l'interface n'en invente pas.
+- Ces lectures ne contiennent que des compteurs, des dates et des durées : rien du contenu des pages, aucune donnée de visiteur.
