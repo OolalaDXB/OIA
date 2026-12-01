@@ -131,7 +131,7 @@ Le service ne rend aucun total entre sites. L'interface additionne les visites e
 
 ## Rapport entre envois acceptés et écartés (1.4.0)
 
-`ana_etat_collecte_v1` rend `refus_homogenes`. Les envois écartés d'un site sont comptés au jour civil du site, comme les envois acceptés ; ceux d'avant ce changement l'étaient en UTC et ne sont pas recalculés. `refus_homogenes` vaut faux tant que les sept jours lus touchent le jour du changement. L'interface n'affiche le rapport écartés / acceptés, et n'en tire le constat « plus de la moitié des envois sont écartés », que si le champ vaut vrai. Si le champ est absent, elle ne suppose rien : les deux nombres s'affichent, sans rapport.
+`ana_etat_collecte_v1` rend `refus_homogenes`. Les envois écartés d'un site sont comptés au jour civil du site, comme les envois acceptés ; ceux d'avant ce changement l'étaient en UTC et ne sont pas recalculés. `refus_homogenes` vaut faux tant que les sept jours lus touchent le jour du changement. L'interface n'affiche le rapport écartés / acceptés, et n'en tire le constat « plus de la moitié des envois sont écartés », que si le champ vaut vrai. Si le champ est absent, elle ne suppose rien : les deux nombres s'affichent, sans rapport. `ana_portefeuille_v1` rend le même champ pour chaque site, avec le même sens.
 
 ## Disponibilité d'un site (1.4.0)
 

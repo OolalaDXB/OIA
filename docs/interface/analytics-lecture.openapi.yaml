@@ -1082,6 +1082,9 @@ paths:
                       type: *id003
                     quota_atteint:
                       type: *id004
+                    refus_homogenes:
+                      type: boolean
+                      description: 'Depuis 1.4.0. Même sens que dans ana_etat_collecte_v1 : le rapport écartés / acceptés ne s''affiche que si ce champ vaut vrai.'
         '400':
           $ref: '#/components/responses/Refus'
         '401':
