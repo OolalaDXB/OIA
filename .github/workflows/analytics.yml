@@ -4,10 +4,7 @@ name: Analytics
 # Le moteur de mesure vit dans un dépôt privé, avec sa propre CI. Aucun secret, aucune base distante ici.
 
 on:
-  push:
-    paths: ["prototypes/oia-prototype/**", ".github/workflows/analytics.yml"]
-  pull_request:
-    paths: ["prototypes/oia-prototype/**", ".github/workflows/analytics.yml"]
+  # Projet en veille depuis le 2026-12-26 : lancement manuel seulement.
   workflow_dispatch:
 
 permissions:
