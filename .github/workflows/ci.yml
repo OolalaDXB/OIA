@@ -1,9 +1,8 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+  # Projet en veille depuis le 2026-12-26 : lancement manuel seulement.
+  workflow_dispatch:
 
 jobs:
   build:

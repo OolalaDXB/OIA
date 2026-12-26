@@ -13,9 +13,7 @@ name: Discovery refresh
 # To stop it: disable this workflow in the repository's Actions tab.
 
 on:
-  schedule:
-    # Mondays 06:00 UTC — the queue is fresh before the week starts.
-    - cron: "0 6 * * 1"
+  # Projet en veille depuis le 2026-12-26 : lancement manuel seulement.
   workflow_dispatch:
     inputs:
       projects:

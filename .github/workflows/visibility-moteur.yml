@@ -19,12 +19,7 @@ name: Visibility · moteur
 # Pour l'arrêter : désactiver ce workflow dans l'onglet Actions du dépôt.
 
 on:
-  schedule:
-    # File des demandes : toutes les 10 minutes (GitHub peut retarder un passage).
-    - cron: "*/10 * * * *"
-    # Passage quotidien sur les fenêtres en cours, chaque heure ; il ne collecte qu'à partir de
-    # l'heure de la fenêtre (runTimeUtc) et ne refait jamais un jour déjà fait.
-    - cron: "7 * * * *"
+  # Projet en veille depuis le 2026-12-26 : lancement manuel seulement.
   workflow_dispatch:
     inputs:
       quotidien:
@@ -112,7 +107,7 @@ jobs:
           OIA_VIS_ENGINE_DB: rest
           OIA_VIS_ENGINE_HOST: github-actions
           OIA_VIS_ENGINE_VERSION: ${{ github.sha }}
-          QUOTIDIEN: ${{ github.event.schedule == '7 * * * *' || inputs.quotidien == true }}
+          QUOTIDIEN: ${{ inputs.quotidien == true }}
         run: |
           export OIA_VIS_ENGINE_VERSION="${OIA_VIS_ENGINE_VERSION:0:12}"
           export HOME_DATA="$RUNNER_TEMP/oia-visibility-data"
